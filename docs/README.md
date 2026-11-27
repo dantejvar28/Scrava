@@ -3,6 +3,7 @@
 - [Architecture](architecture.md) — core/profile boundaries, repository layout
   and design decisions.
 - [Profiles](profiles.md) — how to build and configure a profile.
+- [Updates](updates.md) — optional component updates and the supervisor TUI.
 - [Development](development.md) — local setup, Docker SQL Server and tests.
 - [Migration plan](migration-plan.md) — historical plan used to extract the core
   from the Scrava monorepo.

@@ -166,7 +166,8 @@ ConfirmScreen {
     align: center middle;
 }
 
-HelpScreen {
+HelpScreen,
+UpdateScreen {
     background: #000000 65%;
     align: center middle;
 }
@@ -221,4 +222,46 @@ HelpScreen {
 #help-hint {
     color: #6e7681;
     text-style: italic;
+}
+
+#update-dialog {
+    width: 78;
+    height: auto;
+    padding: 1 2;
+    background: #0d1117;
+    border: round #58a6ff;
+}
+
+#update-title {
+    text-style: bold;
+    color: #58a6ff;
+    padding: 0 0 1 0;
+}
+
+#update-hint {
+    padding: 0 0 1 0;
+}
+
+#update-list {
+    height: auto;
+    max-height: 14;
+    border: round #1f2633;
+    background: #0b0e14;
+}
+
+#update-buttons {
+    height: auto;
+    align-horizontal: right;
+    padding-top: 1;
+}
+
+#update-buttons Button {
+    margin-left: 2;
+    min-width: 18;
+}
+
+#update-note {
+    color: #6e7681;
+    text-style: italic;
+    padding-top: 1;
 }

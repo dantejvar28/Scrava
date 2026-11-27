@@ -83,6 +83,14 @@ def test_default_services_come_from_config():
     )
 
 
+def test_update_binding_and_screen_exist():
+    binding = next(binding for binding in tui.AdminTUI.BINDINGS if binding.key == "u")
+
+    assert binding.action == "show_updates"
+    assert issubclass(tui.UpdateScreen, tui.ModalScreen)
+    assert callable(tui.AdminTUI.action_show_updates)
+
+
 def test_read_log_tail_caps_huge_lines(monkeypatch, tmp_path: Path):
     log_path = tmp_path / "huge.log"
     log_path.write_bytes(b"X" * 5_000_000 + b"\nultima linea\n")

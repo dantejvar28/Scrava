@@ -13,8 +13,9 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.selection import Selection
 from textual.strip import Strip
-from textual.widgets import Button, DataTable, Footer, Header, Input, RichLog, Static
+from textual.widgets import Button, DataTable, Footer, Header, Input, RichLog, SelectionList, Static
 
+from scrava_core import updates
 from scrava_core.supervisor import process_supervisor as supervisor
 
 
@@ -229,6 +230,7 @@ r             reiniciar servicio seleccionado
 l             ver logs del servicio seleccionado
 f             alternar seguir logs (follow)
 c             copiar logs (o la selección) al portapapeles
+u             actualizar componentes seleccionados
 shift+r       refrescar estado ahora
 + / -         ajustar intervalo de refresco
 
@@ -241,6 +243,7 @@ start|stop|restart <servicio|indice|all>
 logs <servicio|indice> [lineas]
 follow <servicio|indice>
 select <servicio|indice>
+updates | update | u
 status | refresh | config | watch <segundos> | quit
 """
 
@@ -255,6 +258,53 @@ class HelpScreen(ModalScreen[None]):
         yield Footer()
 
     def action_close(self) -> None:
+        self.dismiss(None)
+
+
+class UpdateScreen(ModalScreen[list[str] | None]):
+    """Select which deployment components to update."""
+
+    BINDINGS = [Binding("escape", "cancel", "Cancelar")]
+
+    def __init__(self, components: tuple[updates.UpdateComponent, ...]) -> None:
+        super().__init__()
+        self.components = components
+
+    def compose(self) -> ComposeResult:
+        options = [("Todo", "all", False)]
+        options.extend(
+            (component.label, component.id, False)
+            for component in self.components
+        )
+        with Vertical(id="update-dialog"):
+            yield Static("Actualizaciones disponibles", id="update-title")
+            yield Static(
+                "Seleccioná los componentes a actualizar. 'Todo' ejecuta todos "
+                "los comandos declarados en [updates].",
+                id="update-hint",
+            )
+            yield SelectionList(*options, id="update-list")
+            with Horizontal(id="update-buttons"):
+                yield Button("Actualizar", id="update-run", variant="primary")
+                yield Button("Cancelar", id="update-cancel")
+            yield Static(
+                "Los comandos se ejecutan en el deployment. Podés revisarlos en "
+                "config/scrava.toml.",
+                id="update-note",
+            )
+        yield Footer()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "update-run":
+            selected = list(self.query_one("#update-list", SelectionList).selected)
+            if not selected:
+                self.notify("Seleccioná al menos un componente.", severity="warning")
+                return
+            self.dismiss(selected)
+            return
+        self.dismiss(None)
+
+    def action_cancel(self) -> None:
         self.dismiss(None)
 
 
@@ -286,6 +336,7 @@ class AdminTUI(App):
             priority=True,
         ),
         Binding("question_mark", "help", "Ayuda"),
+        Binding("u", "show_updates", "Actualizar"),
         Binding("shift+r", "refresh_now", "Refrescar", show=False),
         Binding("q", "quit_app", "Salir"),
         Binding("Q", "shutdown_all", "Detener todo"),
@@ -308,6 +359,7 @@ class AdminTUI(App):
         self._rows: list[dict] = []
         self._columns: list = []
         self._refresh_interval = 2.0
+        self._updates_running = False
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -639,6 +691,76 @@ class AdminTUI(App):
     def action_help(self) -> None:
         self.push_screen(HelpScreen())
 
+    def action_show_updates(self) -> None:
+        try:
+            config = updates.load_update_config()
+        except updates.UpdateError as exc:
+            self.notify(str(exc), severity="error")
+            return
+        if not config.enabled:
+            self.notify(
+                "Las actualizaciones están deshabilitadas en [updates].",
+                severity="warning",
+            )
+            return
+        if not config.components:
+            self.notify("No hay componentes de actualización configurados.", severity="warning")
+            return
+        self.push_screen(UpdateScreen(config.components), self._handle_updates)
+
+    def _handle_updates(self, selected: list[str] | None) -> None:
+        if not selected:
+            return
+        if self._updates_running:
+            self.notify("Ya hay una actualización en curso.", severity="warning")
+            return
+        self._updates_running = True
+        self._activity(f"Actualizando: {', '.join(selected)}", ACCENT)
+        threading.Thread(
+            target=self._updates_worker,
+            args=(list(selected),),
+            daemon=True,
+        ).start()
+
+    def _updates_worker(self, selected: list[str]) -> None:
+        try:
+            results = updates.run_updates(selected)
+        except Exception as exc:  # noqa: BLE001 - report to the UI
+            self._ui(self._finish_updates_error, str(exc))
+            return
+        self._ui(self._apply_update_results, results)
+
+    def _finish_updates_error(self, message: str) -> None:
+        self._updates_running = False
+        self._activity(f"Error de actualización: {message}", BAD)
+        self.notify(f"Error de actualización: {message}", severity="error")
+
+    def _apply_update_results(self, results: list[updates.UpdateResult]) -> None:
+        self._updates_running = False
+        ok_count = 0
+        for result in results:
+            if result.ok:
+                ok_count += 1
+            status = "OK" if result.ok else "ERROR"
+            self._activity(f"{status} {result.label}", OK if result.ok else BAD)
+            if result.output:
+                for line in result.output.splitlines()[:20]:
+                    self._activity(f"  {line}", MUTED)
+
+        total = len(results)
+        if ok_count == total:
+            self.notify(f"Actualización completada ({ok_count}/{total}).")
+        else:
+            self.notify(
+                f"Actualización con errores ({ok_count}/{total}); revisá Actividad.",
+                severity="error",
+            )
+        self._activity(
+            "Reiniciá la aplicación y los servicios para usar la nueva versión.",
+            MUTED,
+        )
+        self._refresh_now()
+
     def action_faster(self) -> None:
         self._set_interval(max(MIN_REFRESH, self._refresh_interval - 0.5))
 
@@ -691,6 +813,9 @@ class AdminTUI(App):
                 return
             if command in {"help", "?"}:
                 self.action_help()
+                return
+            if command in {"updates", "update", "u"}:
+                self.action_show_updates()
                 return
             if command in {"refresh", "r"}:
                 self.action_refresh_now()
