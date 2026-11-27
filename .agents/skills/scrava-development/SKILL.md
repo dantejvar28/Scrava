@@ -74,6 +74,13 @@ pages use `core.*`.
 - Parameterize SQL; never interpolate user values.
 - Keep the core free of client names, credentials, domains and business tables.
 
+## Optional updates
+
+The supervisor TUI exposes an update selector with `u` (or `updates` in the
+command prompt). Components and their commands are declared in `[updates]` in
+`config/scrava.toml`; "Todo" runs every component. Updates are opt-in and never
+run on a timer. See `docs/updates.md`.
+
 ## Verification
 
 ```bash

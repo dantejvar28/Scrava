@@ -66,6 +66,25 @@ enabled = false
 [integrations.mercadolibre]
 enabled = false
 
+# Optional updates shown in the supervisor TUI (key "u"). Each component is a
+# command declared by the deployment. The TUI never updates anything unless
+# [updates].enabled is true and the operator selects the component.
+[updates]
+enabled = true
+
+[updates.components.core]
+label = "Scrava Core"
+description = "Instala el tag configurado del paquete scrava-core."
+command = ["python", "-m", "pip", "install", "--upgrade", "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.14.0"]
+timeout = 600
+
+[updates.components.profile]
+label = "Repositorio actual"
+description = "Actualiza el checkout actual con git pull --ff-only."
+command = ["git", "pull", "--ff-only"]
+requires_clean_git = true
+timeout = 120
+
 [services.Scrava]
 command = [
     "streamlit",

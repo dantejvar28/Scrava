@@ -344,11 +344,23 @@ Backward-compatible changes ship in minor or patch releases. Changes to the
 public API (`scrava_core.api`) or the profile manifest contract require a major
 release. See [CHANGELOG.md](CHANGELOG.md).
 
+Updates are optional. The supervisor TUI exposes a selector (`u`) with the
+components declared in `[updates]`:
+
+```bash
+python app_admin_cli.py
+# press u, select components or "Todo"
+```
+
+The TUI runs the configured commands; it does not update anything on a timer.
+See [docs/updates.md](docs/updates.md).
+
 ## Documentation
 
 - [docs/README.md](docs/README.md) — documentation index.
 - [docs/architecture.md](docs/architecture.md) — core/profile architecture.
 - [docs/profiles.md](docs/profiles.md) — profile development guide.
+- [docs/updates.md](docs/updates.md) — optional component updates and TUI.
 - [docs/development.md](docs/development.md) — local setup and Docker SQL Server.
 - [docs/migration-plan.md](docs/migration-plan.md) — migration plan that produced
   this repository.
