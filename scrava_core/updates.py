@@ -26,9 +26,9 @@ from __future__ import annotations
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 from scrava_core.runtime import resolve_runtime
 
@@ -48,7 +48,6 @@ class UpdateComponent:
     cwd: Path | None = None
     timeout: int = 600
     requires_clean_git: bool = False
-    enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -97,7 +96,9 @@ def load_update_config(
     if not isinstance(section, dict):
         raise UpdateError("'[updates]' debe ser una tabla.")
 
-    enabled = bool(section.get("enabled", False))
+    enabled = section.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise UpdateError("'updates.enabled' debe ser booleano.")
     raw_components = section.get("components") or {}
     if not isinstance(raw_components, dict):
         raise UpdateError("'[updates.components]' debe ser una tabla.")
@@ -132,17 +133,22 @@ def load_update_config(
         if not isinstance(requires_clean_git, bool):
             raise UpdateError(f"'{key}.requires_clean_git' debe ser booleano.")
 
-        components.append(
-            UpdateComponent(
-                id=str(component_id),
-                label=label,
-                description=description,
-                command=command,
-                cwd=cwd,
-                timeout=timeout,
-                requires_clean_git=requires_clean_git,
+        component_enabled = raw.get("enabled", True)
+        if not isinstance(component_enabled, bool):
+            raise UpdateError(f"'{key}.enabled' debe ser booleano.")
+
+        if component_enabled:
+            components.append(
+                UpdateComponent(
+                    id=str(component_id),
+                    label=label,
+                    description=description,
+                    command=command,
+                    cwd=cwd,
+                    timeout=timeout,
+                    requires_clean_git=requires_clean_git,
+                )
             )
-        )
 
     return UpdateConfig(enabled=enabled, components=tuple(components))
 
