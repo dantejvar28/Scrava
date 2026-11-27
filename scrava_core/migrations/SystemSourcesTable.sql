@@ -1,0 +1,5 @@
+CREATE TABLE SystemRegister(
+    systemID NVARCHAR(150) PRIMARY KEY,
+    usuario NVARCHAR(150) NOT NULL,
+    fecha DATETIME NOT NULL
+);

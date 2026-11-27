@@ -1,0 +1,139 @@
+# Scrava deployment configuration.
+#
+# Copy this file to config/scrava.toml and edit it for your deployment.
+# Never put passwords, tokens or connection strings here: secrets belong in the
+# LoginDB/*.env files declared under [connections].
+
+[app]
+name = "Scrava"
+environment = "local"
+profile_package = "examples.profile_hello"
+
+[paths]
+credentials_dir = "LoginDB"
+data_dir = "Data"
+logs_dir = "Data/logs"
+queries_dir = "Queries"
+engine_queries_dir = "Queries/EngineQueries"
+assets_dir = "assets"
+
+[auth]
+provider = "sqlserver"
+connection = "main"
+users_table = "Usuarios"
+email_column = "userMail"
+password_column = "PasswordHash"
+name_column = "Usuario"
+role_column = "RolUsuario"
+allowed_email_domains = []
+allow_self_registration = false
+default_role = "User"
+
+[roles]
+Admin = 100
+SuperUser = 90
+Lead = 80
+SectorHead = 75
+Analist = 70
+Back = 60
+User = 1
+
+[notifications]
+smtp_host = ""
+smtp_port = 587
+smtp_use_tls = true
+sender = ""
+subject_prefix = "SCRAVA NOTIFICATION: "
+default_recipients = []
+always_cc = []
+
+[branding]
+name = "Scrava"
+logo = ""
+page_title = "Scrava"
+primary_color = "#2F5D8C"
+background_color = "#FFFFFF"
+secondary_background_color = "#F2F5F9"
+text_color = "#1F2933"
+shadow_color = "#E2E8F0"
+form_glow_color = "#E2E8F0"
+# tab_background_color = ""
+# tab_selected_background_color = ""
+
+[integrations.netsuite]
+enabled = false
+
+[integrations.mercadolibre]
+enabled = false
+
+[services.Scrava]
+command = [
+    "streamlit",
+    "run",
+    "main.py",
+    "--server.headless",
+    "true",
+    "--server.enableCORS",
+    "false",
+    "--server.enableXsrfProtection",
+    "false",
+    "--server.address",
+    "0.0.0.0",
+]
+cwd = "."
+env = {}
+
+[services.Scrava.health]
+type = "http"
+url = "http://127.0.0.1:8501"
+timeout = 1.5
+
+[services.ScheduleService]
+command = ["python", "-m", "scrava_core.scheduler.service"]
+cwd = "."
+env = {}
+
+[services.Scravalink]
+command = ["python", "-m", "scrava_core.integrations.netsuite.updater"]
+cwd = "."
+env = {}
+
+[connections.main]
+driver = "ODBC Driver 17 for SQL Server"
+env_file = "LoginDB/User Local.env"
+server_env = "DB_SERVER"
+database_env = "DB_NAME"
+user_env = "DB_USER"
+password_env = "DB_PASS"
+
+[connections.sources]
+driver = "ODBC Driver 17 for SQL Server"
+env_file = "LoginDB/UserSources.env"
+server_env = "DB_SERVER"
+database_env = "DB_NAME"
+user_env = "DB_USER"
+password_env = "DB_PASS"
+
+[connections.intermediate]
+driver = "ODBC Driver 17 for SQL Server"
+env_file = "LoginDB/NetsuiteIntermediateDB.env"
+server_env = "DB_SERVER"
+database_env = "DB_NAME"
+user_env = "DB_USER"
+password_env = "DB_PASS"
+
+[connections.netsuite]
+driver = "netsuite"
+env_file = "LoginDB/NetSuiteCredentials.env"
+server_env = "NETSUITE_DSN"
+database_env = ""
+user_env = "NETSUITE_USER"
+password_env = "NETSUITE_PASSWORD"
+
+[connections.netsuite_link]
+driver = "ODBC Driver 17 for SQL Server"
+env_file = "LoginDB/NetsuiteLink.env"
+server_env = "DB_SERVER"
+database_env = "DB_NAME"
+user_env = "DB_USER"
+password_env = "DB_PASS"

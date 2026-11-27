@@ -1,0 +1,30 @@
+# Environment and secrets
+.env
+*.env
+LOGINDB/
+LoginDB/
+
+# Runtime data
+Data/
+Queries/EngineQueries/
+Queries/Main/
+Queries/User/
+config/process_manager_config.json
+config/StoreConfig.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# Editor/OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

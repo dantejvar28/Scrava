@@ -1,0 +1,224 @@
+Screen {
+    background: #0b0e14;
+    color: #c9d1d9;
+}
+
+Header {
+    background: #0d1117;
+    color: #6e7681;
+    border-bottom: solid #1f2633;
+}
+
+Header>.header--title {
+    color: #c9d1d9;
+    text-style: bold;
+}
+
+Header>.header--sub-title {
+    color: #6e7681;
+}
+
+Footer {
+    background: #0d1117;
+    color: #6e7681;
+}
+
+FooterKey {
+    background: #0d1117;
+}
+
+FooterKey>.footer-key--key {
+    background: #161b22;
+    color: #58a6ff;
+    text-style: bold;
+}
+
+FooterKey>.footer-key--description {
+    background: #0d1117;
+    color: #6e7681;
+}
+
+#body {
+    height: 1fr;
+}
+
+#main {
+    width: 1fr;
+    padding: 0 1;
+}
+
+#side {
+    width: 46;
+    padding: 0 1;
+    border-left: solid #1f2633;
+}
+
+#services {
+    height: 3fr;
+    background: #0b0e14;
+    border: round #1f2633;
+    padding: 0 1;
+    scrollbar-size-vertical: 1;
+}
+
+#services:focus {
+    border: round #1f6feb;
+}
+
+DataTable>.datatable--header {
+    background: #0b0e14;
+    color: #58a6ff;
+    text-style: bold;
+}
+
+DataTable>.datatable--cursor {
+    background: #1f6feb 35%;
+    color: #ffffff;
+    text-style: bold;
+}
+
+DataTable>.datatable--hover {
+    background: #161b22;
+}
+
+#logs-frame {
+    height: 2fr;
+    margin-top: 1;
+    background: #0b0e14;
+    border: round #1f2633;
+}
+
+#logs {
+    height: 1fr;
+    background: #0b0e14;
+    border: none;
+    padding: 0;
+    scrollbar-size-vertical: 1;
+}
+
+#logs-frame:focus-within {
+    border: round #1f6feb;
+}
+
+#detail {
+    height: auto;
+    max-height: 14;
+    padding: 1 1;
+    background: #0d1117;
+    border: round #1f2633;
+}
+
+#activity-frame {
+    height: 1fr;
+    margin-top: 1;
+    background: #0b0e14;
+    border: round #1f2633;
+}
+
+#activity {
+    height: 1fr;
+    background: #0b0e14;
+    border: none;
+    padding: 0;
+    scrollbar-size-vertical: 1;
+}
+
+#activity-frame:focus-within {
+    border: round #1f6feb;
+}
+
+#services,
+#logs,
+#activity,
+#help-dialog,
+#confirm-dialog {
+    scrollbar-background: #0b0e14;
+    scrollbar-background-hover: #0b0e14;
+    scrollbar-background-active: #0b0e14;
+    scrollbar-color: #1f2633;
+    scrollbar-color-hover: #30363d;
+    scrollbar-color-active: #58a6ff;
+}
+
+#prompt {
+    height: 3;
+    margin: 0 1;
+    background: #0d1117;
+    border: round #1f2633;
+    color: #c9d1d9;
+}
+
+#prompt:focus {
+    border: round #58a6ff;
+}
+
+Input>.input--placeholder {
+    color: #484f58;
+}
+
+Input>.input--cursor {
+    background: #58a6ff;
+    color: #0b0e14;
+}
+
+ConfirmScreen {
+    background: #000000 65%;
+    align: center middle;
+}
+
+HelpScreen {
+    background: #000000 65%;
+    align: center middle;
+}
+
+#confirm-dialog {
+    width: 62;
+    height: auto;
+    padding: 1 2;
+    background: #0d1117;
+    border: round #f85149;
+}
+
+#confirm-message {
+    padding: 1 0 2 0;
+}
+
+#confirm-buttons {
+    height: auto;
+    align-horizontal: right;
+}
+
+#confirm-buttons Button {
+    margin-left: 2;
+    min-width: 18;
+    background: #161b22;
+    color: #c9d1d9;
+    border: round #1f2633;
+}
+
+#confirm-buttons Button.-error {
+    background: #b62324;
+    color: #ffffff;
+}
+
+#confirm-buttons Button:focus {
+    border: round #58a6ff;
+    text-style: bold;
+}
+
+#help-dialog {
+    width: 76;
+    height: auto;
+    padding: 1 2;
+    background: #0d1117;
+    border: round #1f6feb;
+}
+
+#help-text {
+    padding: 0 0 1 0;
+}
+
+#help-hint {
+    color: #6e7681;
+    text-style: italic;
+}

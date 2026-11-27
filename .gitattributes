@@ -1,0 +1,19 @@
+# Normalize all text files to LF in the repository and working tree.
+* text=auto eol=lf
+
+# Binary assets: never normalize, diff or merge as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.xlsx binary
+*.xls binary
+*.pbix binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+*.pkl binary
+*.zip binary
+*.7z binary
+*.pdf binary
