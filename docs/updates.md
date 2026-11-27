@@ -33,7 +33,7 @@ timeout = 120
 
 | Key | Meaning |
 |---|---|
-| `enabled` | Master switch. If false, the TUI refuses to update. |
+| `enabled` | On `[updates]`: master switch. If false or missing, the TUI refuses to update. On a component: set to false to hide it from the selector. |
 | `label` | Name shown in the selector. |
 | `description` | Optional explanation. |
 | `command` | Argument list. `python`/`python3` resolves to the running interpreter. |
@@ -55,7 +55,8 @@ The update runs in a background thread; the TUI stays responsive.
 
 ## Safety
 
-- `[updates].enabled` defaults to false in the example config.
+- `[updates].enabled` defaults to false when the section is missing; the
+  example config enables it explicitly.
 - Commands are executed without a shell, so shell metacharacters are not
   interpreted.
 - Do not put secrets in the command; use `LoginDB/*.env`.
