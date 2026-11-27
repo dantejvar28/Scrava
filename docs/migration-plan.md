@@ -708,7 +708,7 @@ bench = "scrava_profile:PROFILE"
 ```
 
 - Crear repo público `scrava-core` con `scrava_core/`, docs core y tests.
-- Tag `v0.14.0`.
+- Tag `v0.14.0` (updated to `v0.15.0` after the optional update UI).
 - En el repo actual, quitar la copia local del core y agregar la dependencia al tag.
 - Validar en un venv limpio:
 

@@ -101,7 +101,7 @@ dependency instead of installing from this checkout:
 
 ```toml
 dependencies = [
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.14.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0",
 ]
 ```
 
@@ -336,7 +336,7 @@ scrava_core/
 The core uses semantic versioning. Profiles pin a tag and upgrade deliberately:
 
 ```bash
-pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.14.0"
+pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0"
 pytest
 ```
 

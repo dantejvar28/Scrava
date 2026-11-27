@@ -2,6 +2,16 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [0.15.0] - 2026-11-27
+
+### Added
+
+- Optional component updates in the supervisor TUI (`u`): select one or more
+  components, or **Todo**, and run the commands declared in `[updates]`.
+- `scrava_core.updates` service with TOML loading, validation, dry-run,
+  timeouts and a clean-git guard.
+- Documentation for optional updates and a core pin (`docs/updates.md`).
+
 ## [0.14.0] - 2026-11-27
 
 Initial extraction of the core from the Scrava monorepo.

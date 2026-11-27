@@ -8,7 +8,7 @@ Updates are declared by the deployment in ``config/scrava.toml``:
     [updates.components.core]
     label = "Scrava Core"
     description = "Instala el tag configurado del core."
-    command = ["python", "-m", "pip", "install", "--upgrade", "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.14.0"]
+    command = ["python", "-m", "pip", "install", "--upgrade", "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0"]
     timeout = 600
 
     [updates.components.profile]
