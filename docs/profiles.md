@@ -113,7 +113,7 @@ The profile pins a core tag:
 
 ```toml
 dependencies = [
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0",
 ]
 ```
 

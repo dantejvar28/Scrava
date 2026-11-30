@@ -33,8 +33,8 @@ screens and business logic live in a separate **profile** package.
 ## Architecture
 
 ```text
-scrava-core (this repository)
-├── scrava_core/          framework package
+Scrava (this repository)
+├── scrava_core/          framework package (scrava-core)
 ├── examples/profile_hello/  minimal profile used by the quick start
 ├── tests/                core contract tests
 └── docs/                 architecture, profiles and migration docs
@@ -101,7 +101,7 @@ dependency instead of installing from this checkout:
 
 ```toml
 dependencies = [
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0",
 ]
 ```
 
@@ -336,7 +336,7 @@ scrava_core/
 The core uses semantic versioning. Profiles pin a tag and upgrade deliberately:
 
 ```bash
-pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0"
+pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0"
 pytest
 ```
 

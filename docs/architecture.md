@@ -14,7 +14,7 @@ profile declared in `config/scrava.toml` through
 ## Repository layout
 
 ```text
-scrava-core/
+Scrava/
 ├── scrava_core/
 │   ├── auth/              SQL Server auth, bcrypt, roles
 │   ├── db/                named connections, sources, intermediate DB, migrations

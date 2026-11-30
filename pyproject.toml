@@ -26,6 +26,12 @@ dependencies = [
     "textual==8.2.8",
 ]
 
+[project.urls]
+Homepage = "https://github.com/dantejvar28/Scrava"
+Source = "https://github.com/dantejvar28/Scrava"
+Issues = "https://github.com/dantejvar28/Scrava/issues"
+Changelog = "https://github.com/dantejvar28/Scrava/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = ["pytest>=9.0"]
 
