@@ -2,7 +2,15 @@
 
 All notable changes to Scrava Core are documented here.
 
-## [Unreleased]
+## [0.17.1] - 2026-11-30
+
+### Fixed
+
+- Package version, `scrava_core.__version__` and the `new-profile` scripts
+  (`DEFAULT_REF`) now point at the release tag. They were left at 0.16.2 in
+  0.17.0, so new projects pinned the previous core.
+
+## [0.17.0] - 2026-11-30
 
 ### Added
 
