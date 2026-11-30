@@ -49,16 +49,16 @@ always_cc = []
 
 [branding]
 name = "Scrava"
-logo = ""
+logo = "assets/LogoScrava.png"
 page_title = "Scrava"
-primary_color = "#2F5D8C"
-background_color = "#FFFFFF"
-secondary_background_color = "#F2F5F9"
-text_color = "#1F2933"
+primary_color = "#3b82f6"
+background_color = "#00010D"
+secondary_background_color = "#16376C"
+text_color = "#FDEFC1"
 shadow_color = "#E2E8F0"
 form_glow_color = "#E2E8F0"
-# tab_background_color = ""
-# tab_selected_background_color = ""
+tab_background_color = "#00010D"
+tab_selected_background_color = "#0F1557"
 
 [integrations.netsuite]
 enabled = false

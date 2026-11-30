@@ -139,6 +139,11 @@ migrations if needed. Never patch core source inside the profile repository.
 
 ## Creating a profile from scratch
 
+Fastest path (no clone): `curl -fsSL https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.sh | sh -s -- acme_profile`
+(PowerShell: `scripts/new-profile.ps1`). It generates steps 1-4 below plus the
+pinned `pyproject.toml`. Bump `DEFAULT_REF` in both scripts on each release.
+Manual steps:
+
 1. Create the package and `profile.py`.
 2. Create `pages/`, `modules/`, `operations/`, `queries/`, `assets/`.
 3. Set `[app].profile_package` in `config/scrava.toml`.
