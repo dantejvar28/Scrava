@@ -19,7 +19,7 @@ label = "Scrava Core"
 description = "Instala el tag configurado del paquete scrava-core."
 command = [
   "python", "-m", "pip", "install", "--upgrade",
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0",
 ]
 timeout = 600
 
@@ -69,7 +69,7 @@ The update runs in a background thread; the TUI stays responsive.
 For production, pin an exact tag:
 
 ```text
-scrava-core @ git+https://github.com/dantejvar28/Scrava-Core@v0.15.0
+scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0
 ```
 
 Update by changing the tag, running tests and deploying. The TUI command should
