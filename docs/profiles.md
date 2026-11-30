@@ -113,9 +113,16 @@ The profile pins a core tag:
 
 ```toml
 dependencies = [
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.16.0",
 ]
 ```
 
 Update by changing the pin, reinstalling and running the profile tests. If the
 core ships migrations, run them before deploying.
+
+The supervisor TUI can also update components declared in `[updates]`
+(`python app_admin_cli.py`, key `u`). Each component may declare `repo`,
+`remote`, `refs` and `default_ref`, and its command can use the `{ref}` and
+`{repo}` placeholders, so the operator picks the branch or tag per component
+before running. Keep `default_ref` aligned with the pinned tag. See
+[docs/updates.md](updates.md).

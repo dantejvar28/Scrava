@@ -7,10 +7,15 @@ runtime paths it uses for configuration, state and logs.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import app_admin_cli
 import scrava_core.supervisor
+from textual.app import App
+from textual.widgets import OptionList
+
+from scrava_core import updates
 from scrava_core.runtime import resolve_runtime
 from scrava_core.supervisor import cli, process_monitor, process_supervisor, tui
 
@@ -89,6 +94,107 @@ def test_update_binding_and_screen_exist():
     assert binding.action == "show_updates"
     assert issubclass(tui.UpdateScreen, tui.ModalScreen)
     assert callable(tui.AdminTUI.action_show_updates)
+
+
+def test_ref_screen_is_a_modal_with_continue_and_cancel():
+    assert issubclass(tui.RefScreen, tui.ModalScreen)
+    assert callable(tui.RefScreen.selected_ref)
+    assert callable(tui.RefScreen.action_cancel)
+
+
+def test_ref_screen_preselects_default_ref_and_returns_the_choice():
+    component = updates.UpdateComponent(
+        id="core",
+        label="Scrava Core",
+        refs=("main", "develop"),
+        default_ref="develop",
+    )
+    results: list[str | None] = []
+
+    async def scenario() -> None:
+        app = App()
+        async with app.run_test() as pilot:
+            app.push_screen(
+                tui.RefScreen(component, ["main", "develop"]), results.append
+            )
+            await pilot.pause()
+            options = app.screen.query_one("#ref-list", OptionList)
+            assert options.highlighted == 1
+            await pilot.press("enter")
+            await pilot.pause()
+
+    asyncio.run(scenario())
+
+    assert results == ["develop"]
+
+
+def test_ref_screen_escape_cancels_the_update():
+    component = updates.UpdateComponent(id="core", label="Scrava Core")
+    results: list[str | None] = []
+
+    async def scenario() -> None:
+        app = App()
+        async with app.run_test() as pilot:
+            app.push_screen(tui.RefScreen(component, ["main"]), results.append)
+            await pilot.pause()
+            await pilot.press("escape")
+            await pilot.pause()
+
+    asyncio.run(scenario())
+
+    assert results == [None]
+
+
+def test_admin_tui_has_the_ref_flow_entrypoints():
+    for name in (
+        "_handle_updates",
+        "_list_refs_worker",
+        "_begin_ref_screens",
+        "_next_ref_screen",
+        "_handle_ref_choice",
+        "_cancel_updates",
+        "_start_updates",
+    ):
+        assert callable(getattr(tui.AdminTUI, name)), name
+
+
+def test_ref_plan_skips_components_without_refs():
+    with_default = updates.UpdateComponent(
+        id="core", label="Core", default_ref="main"
+    )
+    without_default = updates.UpdateComponent(id="profile", label="Profile")
+    pickable = updates.UpdateComponent(
+        id="extra", label="Extra", refs=("main", "develop")
+    )
+
+    pickers, preset = tui._build_ref_plan(
+        [with_default, without_default, pickable],
+        {"core": [], "profile": [], "extra": ["main", "develop"]},
+    )
+
+    assert [component.id for component, _ in pickers] == ["extra"]
+    assert pickers[0][1] == ["main", "develop"]
+    assert preset == {"core": "main"}
+
+
+def test_ref_plan_falls_back_when_no_refs_are_listed():
+    component = updates.UpdateComponent(id="core", label="Core", default_ref="v0.15.0")
+
+    pickers, preset = tui._build_ref_plan([component], {})
+
+    assert pickers == []
+    assert preset == {"core": "v0.15.0"}
+
+
+def test_ref_plan_filters_invalid_refs():
+    component = updates.UpdateComponent(id="core", label="Core")
+
+    pickers, preset = tui._build_ref_plan(
+        [component], {"core": ["main", "feature/x", "bad ref", "..", "v1.0"]}
+    )
+
+    assert [refs for _, refs in pickers] == [["main", "feature/x", "v1.0"]]
+    assert preset == {}
 
 
 def test_read_log_tail_caps_huge_lines(monkeypatch, tmp_path: Path):

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Mapping, Sequence
 
 from rich.segment import Segment
 from rich.text import Text
@@ -13,7 +14,18 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.selection import Selection
 from textual.strip import Strip
-from textual.widgets import Button, DataTable, Footer, Header, Input, RichLog, SelectionList, Static
+from textual.widgets import (
+    Button,
+    DataTable,
+    Footer,
+    Header,
+    Input,
+    OptionList,
+    RichLog,
+    SelectionList,
+    Static,
+)
+from textual.widgets.option_list import Option
 
 from scrava_core import updates
 from scrava_core.supervisor import process_supervisor as supervisor
@@ -308,6 +320,104 @@ class UpdateScreen(ModalScreen[list[str] | None]):
         self.dismiss(None)
 
 
+def _build_ref_plan(
+    components: Sequence[updates.UpdateComponent],
+    available: Mapping[str, Sequence[str]] | None = None,
+) -> tuple[list[tuple[updates.UpdateComponent, list[str]]], dict[str, str]]:
+    """Split components into ref pickers and refs chosen without asking.
+
+    A component with selectable refs needs the picker. A component without refs
+    falls back to its ``default_ref`` when declared and is skipped otherwise.
+    """
+    listed = available or {}
+    pickers: list[tuple[updates.UpdateComponent, list[str]]] = []
+    preset: dict[str, str] = {}
+    for component in components:
+        refs: list[str] = []
+        for ref in listed.get(component.id) or ():
+            try:
+                ref = updates.validate_ref(ref)
+            except updates.UpdateError:
+                continue
+            if ref not in refs:
+                refs.append(ref)
+        if refs:
+            pickers.append((component, refs))
+            continue
+        if component.default_ref:
+            preset[component.id] = component.default_ref
+    return pickers, preset
+
+
+class RefScreen(ModalScreen[str | None]):
+    """Choose the branch or tag used to update one component."""
+
+    BINDINGS = [Binding("escape", "cancel", "Cancelar")]
+
+    def __init__(
+        self, component: updates.UpdateComponent, refs: Sequence[str]
+    ) -> None:
+        super().__init__()
+        self.component = component
+        self.refs = list(refs)
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="ref-dialog"):
+            yield Static(
+                f"Rama / tag para {self.component.label}", id="ref-title"
+            )
+            if self.component.description:
+                yield Static(self.component.description, id="ref-hint")
+            yield OptionList(
+                *(
+                    Option(ref, id=f"ref-{index}")
+                    for index, ref in enumerate(self.refs)
+                ),
+                id="ref-list",
+            )
+            with Horizontal(id="ref-buttons"):
+                yield Button("Continuar", id="ref-continue", variant="primary")
+                yield Button("Cancelar", id="ref-cancel")
+            yield Static(
+                "Se actualiza con la rama o tag elegido. Escape cancela toda la "
+                "actualización.",
+                id="ref-note",
+            )
+        yield Footer()
+
+    def on_mount(self) -> None:
+        options = self.query_one("#ref-list", OptionList)
+        default = self.component.default_ref
+        options.highlighted = self.refs.index(default) if default in self.refs else 0
+        options.focus()
+
+    def selected_ref(self) -> str | None:
+        options = self.query_one("#ref-list", OptionList)
+        index = options.highlighted
+        if index is None or not 0 <= index < len(self.refs):
+            return None
+        return self.refs[index]
+
+    def on_option_list_option_selected(
+        self, event: OptionList.OptionSelected
+    ) -> None:
+        event.stop()
+        self.dismiss(self.refs[event.option_index])
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "ref-continue":
+            ref = self.selected_ref()
+            if ref is None:
+                self.notify("Elegí una rama o tag.", severity="warning")
+                return
+            self.dismiss(ref)
+            return
+        self.dismiss(None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
 class AdminTUI(App):
     CSS_PATH = "tui.tcss"
     TITLE = "Scrava Admin"
@@ -360,6 +470,12 @@ class AdminTUI(App):
         self._columns: list = []
         self._refresh_interval = 2.0
         self._updates_running = False
+        self._update_catalog: dict[str, updates.UpdateComponent] = {}
+        self._update_selection: list[str] = []
+        self._pending_ref_components: list[updates.UpdateComponent] = []
+        self._pending_ref_options: dict[str, list[str]] = {}
+        self._available_refs: dict[str, list[str]] = {}
+        self._chosen_refs: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -692,6 +808,9 @@ class AdminTUI(App):
         self.push_screen(HelpScreen())
 
     def action_show_updates(self) -> None:
+        if self._updates_running:
+            self.notify("Ya hay una actualización en curso.", severity="warning")
+            return
         try:
             config = updates.load_update_config()
         except updates.UpdateError as exc:
@@ -706,43 +825,169 @@ class AdminTUI(App):
         if not config.components:
             self.notify("No hay componentes de actualización configurados.", severity="warning")
             return
+        self._update_catalog = {
+            component.id: component for component in config.components
+        }
         self.push_screen(UpdateScreen(config.components), self._handle_updates)
 
     def _handle_updates(self, selected: list[str] | None) -> None:
         if not selected:
+            self._reset_update_flow()
             return
         if self._updates_running:
             self.notify("Ya hay una actualización en curso.", severity="warning")
             return
+        components = self._selected_update_components(selected)
+        if not components:
+            self.notify(
+                "No hay componentes válidos para actualizar.", severity="warning"
+            )
+            return
+
         self._updates_running = True
-        self._activity(f"Actualizando: {', '.join(selected)}", ACCENT)
+        self._update_selection = [component.id for component in components]
+        self._chosen_refs = {}
+        self._pending_ref_components = []
+        self._pending_ref_options = {}
+        self._activity(
+            "Buscando ramas y tags de los componentes seleccionados...", MUTED
+        )
         threading.Thread(
-            target=self._updates_worker,
-            args=(list(selected),),
+            target=self._list_refs_worker,
+            args=(list(components),),
             daemon=True,
         ).start()
 
-    def _updates_worker(self, selected: list[str]) -> None:
+    def _selected_update_components(
+        self, selected: Sequence[str]
+    ) -> list[updates.UpdateComponent]:
+        if "all" in selected:
+            return list(self._update_catalog.values())
+        components: list[updates.UpdateComponent] = []
+        for component_id in selected:
+            component = self._update_catalog.get(component_id)
+            if component is not None and component not in components:
+                components.append(component)
+        return components
+
+    def _list_refs_worker(
+        self, components: Sequence[updates.UpdateComponent]
+    ) -> None:
+        available: dict[str, list[str]] = {}
+        for component in components:
+            try:
+                available[component.id] = list(
+                    updates.list_component_refs(component)
+                )
+            except Exception:  # noqa: BLE001 - listing must never block the update
+                available[component.id] = []
+        self._ui(self._begin_ref_screens, available)
+
+    def _begin_ref_screens(self, available: Mapping[str, Sequence[str]]) -> None:
+        """Ask for a ref for every selected component, then start the update."""
+        self._available_refs = dict(available)
+        pickers, preset = _build_ref_plan(
+            self._current_update_components(), available
+        )
+        self._chosen_refs.update(preset)
+        self._pending_ref_components = [component for component, _ in pickers]
+        self._pending_ref_options = {
+            component.id: list(refs) for component, refs in pickers
+        }
+        self._next_ref_screen()
+
+    def _next_ref_screen(self) -> None:
+        while self._pending_ref_components:
+            component = self._pending_ref_components.pop(0)
+            refs = self._pending_ref_options.get(component.id) or []
+            if not refs:
+                if component.default_ref:
+                    self._chosen_refs[component.id] = component.default_ref
+                continue
+            self.push_screen(
+                RefScreen(component, refs),
+                lambda ref, component=component: self._handle_ref_choice(
+                    component, ref
+                ),
+            )
+            return
+        self._start_updates()
+
+    def _handle_ref_choice(
+        self, component: updates.UpdateComponent, ref: str | None
+    ) -> None:
+        if ref is None:
+            self._cancel_updates()
+            return
+        self._chosen_refs[component.id] = ref
+        self._next_ref_screen()
+
+    def _current_update_components(self) -> list[updates.UpdateComponent]:
+        return [
+            component
+            for component_id in self._update_selection
+            if (component := self._update_catalog.get(component_id)) is not None
+        ]
+
+    def _cancel_updates(self) -> None:
+        self._reset_update_flow()
+        self._activity("Actualización cancelada.", MUTED)
+        self.notify("Actualización cancelada.", severity="warning")
+
+    def _reset_update_flow(self) -> None:
+        self._updates_running = False
+        self._update_selection = []
+        self._pending_ref_components = []
+        self._pending_ref_options = {}
+        self._available_refs = {}
+        self._chosen_refs = {}
+
+    def _start_updates(self) -> None:
+        selected = list(self._update_selection)
+        refs = dict(self._chosen_refs)
+        self._pending_ref_components = []
+        self._pending_ref_options = {}
+        self._available_refs = {}
+
+        if not selected:
+            self._reset_update_flow()
+            return
+
+        summary = ", ".join(
+            f"{component_id} ({refs[component_id]})"
+            if component_id in refs
+            else component_id
+            for component_id in selected
+        )
+        self._activity(f"Actualizando: {summary}", ACCENT)
+        threading.Thread(
+            target=self._updates_worker,
+            args=(selected, refs),
+            daemon=True,
+        ).start()
+
+    def _updates_worker(self, selected: list[str], refs: Mapping[str, str]) -> None:
         try:
-            results = updates.run_updates(selected)
+            results = updates.run_updates(selected, refs=refs)
         except Exception as exc:  # noqa: BLE001 - report to the UI
             self._ui(self._finish_updates_error, str(exc))
             return
         self._ui(self._apply_update_results, results)
 
     def _finish_updates_error(self, message: str) -> None:
-        self._updates_running = False
+        self._reset_update_flow()
         self._activity(f"Error de actualización: {message}", BAD)
         self.notify(f"Error de actualización: {message}", severity="error")
 
     def _apply_update_results(self, results: list[updates.UpdateResult]) -> None:
-        self._updates_running = False
+        self._reset_update_flow()
         ok_count = 0
         for result in results:
             if result.ok:
                 ok_count += 1
             status = "OK" if result.ok else "ERROR"
-            self._activity(f"{status} {result.label}", OK if result.ok else BAD)
+            suffix = f" ({result.ref})" if result.ref else ""
+            self._activity(f"{status} {result.label}{suffix}", OK if result.ok else BAD)
             if result.output:
                 for line in result.output.splitlines()[:20]:
                     self._activity(f"  {line}", MUTED)
