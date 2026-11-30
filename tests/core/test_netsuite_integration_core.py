@@ -118,3 +118,24 @@ def test_core_netsuite_import_does_not_connect():
         "Importing the core NetSuite integration must not open a database "
         f"connection.\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
+
+
+def test_load_dotenv_reads_credentials_without_touching_environ(tmp_path, monkeypatch):
+    from scrava_core.integrations.netsuite import mirror
+
+    env_file = tmp_path / "link.env"
+    env_file.write_text(
+        "DB_SERVER=link-server\nDB_NAME=link-db\nDB_USER=u\nDB_PASS=p\n",
+        encoding="utf-8",
+    )
+    for name in ("DB_SERVER", "DB_NAME", "DB_USER", "DB_PASS"):
+        monkeypatch.delenv(name, raising=False)
+
+    assert mirror.LoadDotEnv(env_file, "SQLserver") == (
+        "link-server",
+        "link-db",
+        "u",
+        "p",
+    )
+    for name in ("DB_SERVER", "DB_NAME", "DB_USER", "DB_PASS"):
+        assert name not in os.environ
