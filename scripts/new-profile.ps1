@@ -2,7 +2,7 @@
 # project with a starter profile, WITHOUT cloning the Scrava Core repository.
 #
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.ps1))) my_client
-#   (extra options: -Ref v0.16.2 -Install -Force)
+#   (extra options: -Ref v0.17.1 -Install -Force)
 #
 # Environment: SCRAVA_REF (same as -Ref), SCRAVA_RAW_BASE (override download base).
 [CmdletBinding()]
@@ -17,7 +17,7 @@ $Start = (Get-Location).Path
 trap { Set-Location -LiteralPath $Start; throw }
 
 $Repo = 'dantejvar28/Scrava'
-$DefaultRef = 'v0.16.2'
+$DefaultRef = 'v0.17.1'
 if (-not $Ref) { $Ref = if ($env:SCRAVA_REF) { $env:SCRAVA_REF } else { $DefaultRef } }
 if (-not $Name) { $Name = Read-Host 'Profile name (e.g. acme_profile)' }
 if ($Name -notmatch '^[a-z_][a-z0-9_]*$') {
