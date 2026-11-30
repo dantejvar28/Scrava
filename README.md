@@ -101,7 +101,7 @@ dependency instead of installing from this checkout:
 
 ```toml
 dependencies = [
-  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0",
+  "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.16.0",
 ]
 ```
 
@@ -336,7 +336,7 @@ scrava_core/
 The core uses semantic versioning. Profiles pin a tag and upgrade deliberately:
 
 ```bash
-pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0"
+pip install "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.16.0"
 pytest
 ```
 
@@ -349,11 +349,16 @@ components declared in `[updates]`:
 
 ```bash
 python app_admin_cli.py
-# press u, select components or "Todo"
+# press u, select components or "Todo", then pick a ref for each one
 ```
 
+Each component can declare `repo`, `remote`, `refs` and `default_ref`. Commands
+may use the `{ref}` and `{repo}` placeholders, so the operator chooses the branch
+or tag per component before the update runs (refs are discovered from the
+repository, or taken from `refs` when it is set).
+
 The TUI runs the configured commands; it does not update anything on a timer.
-See [docs/updates.md](docs/updates.md).
+See [docs/updates.md](docs/updates.md) for the full reference.
 
 ## Documentation
 

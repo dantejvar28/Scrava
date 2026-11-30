@@ -167,7 +167,8 @@ ConfirmScreen {
 }
 
 HelpScreen,
-UpdateScreen {
+UpdateScreen,
+RefScreen {
     background: #000000 65%;
     align: center middle;
 }
@@ -261,6 +262,55 @@ UpdateScreen {
 }
 
 #update-note {
+    color: #6e7681;
+    text-style: italic;
+    padding-top: 1;
+}
+
+#ref-dialog {
+    width: 70;
+    height: auto;
+    max-height: 80%;
+    padding: 1 2;
+    background: #0d1117;
+    border: round #58a6ff;
+}
+
+#ref-title {
+    text-style: bold;
+    color: #58a6ff;
+    padding: 0 0 1 0;
+}
+
+#ref-hint {
+    color: #6e7681;
+    padding: 0 0 1 0;
+}
+
+#ref-list {
+    height: auto;
+    max-height: 14;
+    border: round #1f2633;
+    background: #0b0e14;
+    scrollbar-size-vertical: 1;
+}
+
+#ref-list:focus {
+    border: round #1f6feb;
+}
+
+#ref-buttons {
+    height: auto;
+    align-horizontal: right;
+    padding-top: 1;
+}
+
+#ref-buttons Button {
+    margin-left: 2;
+    min-width: 18;
+}
+
+#ref-note {
     color: #6e7681;
     text-style: italic;
     padding-top: 1;

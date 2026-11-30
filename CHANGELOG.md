@@ -2,6 +2,26 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [0.16.0] - 2026-11-30
+
+### Added
+
+- Per-component ref selection in the supervisor TUI: after choosing the
+  components (`u`), the operator picks a branch or tag for each one and the
+  choice is passed to the update command.
+- `UpdateComponent` keys `repo`, `remote`, `refs` and `default_ref`.
+- `{ref}` and `{repo}` placeholders, substituted in every command argument.
+- `updates.list_component_refs()` discovers branches and tags with
+  `git ls-remote` (static `refs` override discovery) and
+  `updates.validate_ref()` rejects unsafe ref names.
+- `docs/updates.md` documents the new keys, the placeholders, the ref flow and
+  production recommendations.
+
+### Changed
+
+- The core update example in `config/scrava.toml` and `docs/updates.md` now
+  builds the pip target from `{repo}`/`{ref}` instead of a hard-coded tag.
+
 ## [0.15.0] - 2026-11-27
 
 ### Added
