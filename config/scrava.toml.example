@@ -74,8 +74,14 @@ enabled = true
 
 [updates.components.core]
 label = "Scrava Core"
-description = "Instala el tag configurado del paquete scrava-core."
-command = ["python", "-m", "pip", "install", "--upgrade", "scrava-core @ git+https://github.com/dantejvar28/Scrava@v0.15.0"]
+description = "Instala el tag o la rama elegida del paquete scrava-core."
+command = ["python", "-m", "pip", "install", "--upgrade", "scrava-core @ git+{repo}@{ref}"]
+repo = "https://github.com/dantejvar28/Scrava"
+remote = "origin"
+default_ref = "v0.16.0"
+# Optional closed catalogue; when omitted, the TUI lists the branches and tags
+# of 'repo' with git ls-remote.
+# refs = ["main", "v0.16.0"]
 timeout = 600
 
 [updates.components.profile]
