@@ -49,6 +49,27 @@ The core imports the configured package and validates the manifest. It does not
 scan directories by prefix and does not keep a list of known profiles. The
 package name only has to be importable (use underscores, not hyphens).
 
+## Bootstrapping a new profile (no clone)
+
+`scripts/new-profile.sh` (Linux/macOS/Git Bash) and `scripts/new-profile.ps1`
+(PowerShell) create a complete deployment project without cloning this
+repository. They download `main.py`, `config/scrava.toml` and the env templates
+from the pinned tag and generate the profile package (`pages/`, `modules/`,
+`operations/`, `queries/`, `assets/`), `pyproject.toml` (pinning
+`scrava-core @ git+...@<ref>`), a smoke test and a `.gitignore`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.sh | sh -s -- acme_profile
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.ps1))) acme_profile
+```
+
+Options: `--ref <tag>` / `-Ref`, `--install` / `-Install` (creates `.venv` and
+installs), `--force` / `-Force`. When releasing, bump `DEFAULT_REF` in both
+scripts so new projects pin the latest tag.
+
 ## Recommended layout
 
 ```text
