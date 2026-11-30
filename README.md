@@ -228,7 +228,18 @@ PROFILE = ProfileManifest(
 from .profile import PROFILE
 ```
 
-Then point the deployment at it:
+Skip the boilerplate: `scripts/new-profile.sh` / `scripts/new-profile.ps1`
+create a ready-to-run project with this layout, without cloning the repo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.sh | sh -s -- acme_profile
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dantejvar28/Scrava/main/scripts/new-profile.ps1))) acme_profile
+```
+
+Or write it by hand and point the deployment at it:
 
 ```toml
 [app]

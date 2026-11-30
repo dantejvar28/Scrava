@@ -42,6 +42,10 @@ module import time. A client can ship its own package (for example
 `acme_profile`) and only change `[app].profile_package`. Keep page and operation
 ids in the `profile.*` namespace.
 
+To start a new profile without cloning this repo, use `scripts/new-profile.sh`
+(or `.ps1`). When releasing, bump `DEFAULT_REF` in both scripts. See
+`docs/profiles.md`.
+
 ## Verification
 
 ```bash
