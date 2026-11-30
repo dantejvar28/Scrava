@@ -4,7 +4,7 @@ import os
 import re
 import time
 import warnings
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from pathlib import Path
 from datetime import datetime
 
@@ -445,22 +445,25 @@ def LoadDotEnv(path,engine="SQLserver"):
     DB_NAME=your_database
     DB_USER=your_username
     DB_PASS=your_password
-    Returns the credentials for the database connection by loading the .env file at the specified path.
+    Returns the credentials read from the .env file at the specified path.
+    The file is parsed without touching os.environ, because DB_* names are
+    shared with the other database connections.
     """
     
-    load_dotenv(dotenv_path=path, override=True)
+    values = dotenv_values(dotenv_path=path)
     if engine == "Netsuite":
-        dsn=os.getenv("NETSUITE_DSN")
-        user=os.getenv("NETSUITE_USER")
-        password=os.getenv("NETSUITE_PASSWORD")
-        return dsn,user,password
-    elif engine =="SQLserver":
-        server = os.getenv("DB_SERVER")
-        database = os.getenv("DB_NAME")
-        username = os.getenv("DB_USER")
-        password = os.getenv("DB_PASS")
-        
-        return server, database, username, password
+        return (
+            values.get("NETSUITE_DSN"),
+            values.get("NETSUITE_USER"),
+            values.get("NETSUITE_PASSWORD"),
+        )
+    elif engine == "SQLserver":
+        return (
+            values.get("DB_SERVER"),
+            values.get("DB_NAME"),
+            values.get("DB_USER"),
+            values.get("DB_PASS"),
+        )
     else:
         return "Error" 
 
