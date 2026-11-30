@@ -309,7 +309,7 @@ def test_ensure_directories_creates_expected_dirs(tmp_path: Path) -> None:
 
 
 def test_api_reexports() -> None:
-    assert api.__version__ == scrava_core.__version__ == "0.16.0"
+    assert api.__version__ == scrava_core.__version__ == "0.16.2"
     assert api.AppRuntime is AppRuntime
     assert api.resolve_runtime is resolve_runtime
     assert api.AppConfig is AppConfig
