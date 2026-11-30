@@ -3,8 +3,8 @@
 > Historical document: this is the migration plan used to extract Scrava Core
 > from the original monorepo. Some paths refer to the old repository layout;
 > current core paths and commands are documented in the root `README.md`.
-> The core repository is now `Scrava`; the profile repository is
-> `Scrava-Ceven`.
+> The core repository is now `dantejvar28/Scrava`; the profile repository is
+> `CevenBI/Scrava-Ceven`.
 
 Estado: borrador para revisión
 Fecha: 2026-11-27
