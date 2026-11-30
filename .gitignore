@@ -22,7 +22,7 @@ dist/
 .pytest_cache/
 .venv/
 venv/
-
+.streamlit/
 # Editor/OS
 .DS_Store
 Thumbs.db
