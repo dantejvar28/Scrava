@@ -2,6 +2,13 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [0.16.2] - 2026-11-30
+
+### Fixed
+
+- `scrava_core.__version__` now matches the packaged version. It was left at
+  0.16.0 in 0.16.1.
+
 ## [0.16.1] - 2026-11-30
 
 ### Fixed
