@@ -2,6 +2,16 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [0.16.1] - 2026-11-30
+
+### Fixed
+
+- `netsuite.mirror.LoadDotEnv` no longer calls `load_dotenv(override=True)`.
+  It reads the credentials file with `dotenv_values`, so reading the ScravaLink
+  mirror stops leaving `DB_*` in `os.environ`. That leak made the `intermediate`
+  connection reach the mirror database and fail with "invalid object name" on
+  tables such as `EMPLOYEE`.
+
 ## [0.16.0] - 2026-11-30
 
 ### Added
