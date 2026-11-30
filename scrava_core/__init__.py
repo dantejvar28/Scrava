@@ -10,6 +10,6 @@ Profiles should import from :mod:`scrava_core.api`, not from internal modules.
 
 from __future__ import annotations
 
-__version__ = "0.16.2"
+__version__ = "0.17.1"
 
 __all__ = ["__version__"]
