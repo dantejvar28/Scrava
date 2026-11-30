@@ -2,6 +2,14 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `scripts/new-profile.sh` and `scripts/new-profile.ps1`: bootstrap a
+  deployment project with a starter profile via `curl`/`irm`, without cloning
+  the repository.
+
 ## [0.16.2] - 2026-11-30
 
 ### Fixed
