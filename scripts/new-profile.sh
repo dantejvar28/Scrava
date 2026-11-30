@@ -6,7 +6,7 @@
 #
 # Options (after "--"):
 #   <name>            project directory and profile package (underscores, no hyphens)
-#   --ref <tag>       Scrava Core tag/branch to pin (default: $SCRAVA_REF or v0.16.2)
+#   --ref <tag>       Scrava Core tag/branch to pin (default: $SCRAVA_REF or v0.17.1)
 #   --install         create .venv and install the dependencies
 #   --force           allow writing into a non-empty directory
 #
@@ -16,7 +16,7 @@
 set -eu
 
 REPO="dantejvar28/Scrava"
-DEFAULT_REF="v0.16.2"
+DEFAULT_REF="v0.17.1"
 REF="${SCRAVA_REF:-$DEFAULT_REF}"
 NAME=""
 INSTALL=0
