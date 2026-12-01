@@ -4,6 +4,8 @@ All notable changes to Scrava Core are documented here.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-01
+
 ### Added
 
 - `scrava_core.ui.widgets.ScravaCalendar`: calendar widget built as a Streamlit
