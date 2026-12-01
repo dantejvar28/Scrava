@@ -45,6 +45,7 @@ __all__ = [
     "DB_PATH",
     "LEGACY_DB_RELATIVE_PATH",
     "build_command",
+    "clear_job_signature_cache",
     "get_automation_count",
     "init_db",
     "legacy_scheduler_db_path",
@@ -57,6 +58,7 @@ __all__ = [
     "scheduler_db_path",
     "start_auto_reloader",
     "start_scheduler",
+    "update_job",
 ]
 
 DB_FILENAME = "scheduler.db"
@@ -343,48 +345,92 @@ def _resolve_trigger(cron_args):
 # ---------------------------------------------------------------------------
 
 
+def update_job(job_id: str, cron: Mapping, db_path: str | Path | None = None) -> bool:
+    """Replace the stored cron of a job. Returns False if the job does not exist.
+
+    The running scheduler picks the change up on its next reload, because
+    :func:`load_jobs_from_db` compares the stored script and cron with the
+    signature it registered last time.
+    """
+    path = Path(db_path) if db_path is not None else scheduler_db_path()
+    conn = sqlite3.connect(path)
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE jobs SET cron = ? WHERE id = ?",
+            (json.dumps(dict(cron)), job_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# (script, cron_json) registered in the scheduler for each job id. Used by
+# load_jobs_from_db to re-register jobs whose definition changed in the DB.
+_JOB_SIGNATURES: dict[str, tuple[str, str]] = {}
+
+
+def clear_job_signature_cache() -> None:
+    """Forget the registered job signatures (used by tests and restarts)."""
+    _JOB_SIGNATURES.clear()
+
+
 def load_jobs_from_db(scheduler, db_path: str | Path | None = None):
     path = Path(db_path) if db_path is not None else scheduler_db_path()
     conn = sqlite3.connect(path)
-    cur = conn.cursor()
+    try:
+        cur = conn.cursor()
 
-    # Obtener jobs actuales del scheduler
-    existing_job_ids = {job.id for job in scheduler.get_jobs()}
+        # Obtener jobs actuales del scheduler
+        existing_job_ids = {job.id for job in scheduler.get_jobs()}
 
-    # Obtener jobs de la BD
-    db_jobs = cur.execute("SELECT id, script, cron FROM jobs").fetchall()
-    conn.close()
+        # Obtener jobs de la BD
+        db_jobs = cur.execute("SELECT id, script, cron FROM jobs").fetchall()
+    finally:
+        conn.close()
 
     db_job_ids = set()
 
     for job_id, script, cron_json in db_jobs:
         db_job_ids.add(job_id)
+        signature = (script, cron_json)
 
-        # Solo agregar si NO existe en el scheduler
-        if job_id not in existing_job_ids:
-            try:
-                cron_args = json.loads(cron_json)
-                trigger, trigger_args = _resolve_trigger(cron_args)
-                scheduler.add_job(
-                    run_script,
-                    trigger,
-                    id=job_id,
-                    args=[job_id, script],
-                    replace_existing=False,
-                    max_instances=5,
-                    coalesce=False,
-                    misfire_grace_time=300,
-                    **trigger_args
-                )
-                print(f"Job cargado: {job_id} -> {script}")
-            except Exception as e:
-                print(f"Error cargando job {job_id}: {e}")
+        # Sin cambios y ya registrado: no tocar el job
+        if job_id in existing_job_ids and _JOB_SIGNATURES.get(job_id) == signature:
+            continue
+
+        # Nuevo, o cambió script/cron en la BD: (re)registrar
+        try:
+            cron_args = json.loads(cron_json)
+            trigger, trigger_args = _resolve_trigger(cron_args)
+            scheduler.add_job(
+                run_script,
+                trigger,
+                id=job_id,
+                args=[job_id, script],
+                replace_existing=True,
+                max_instances=5,
+                coalesce=False,
+                misfire_grace_time=300,
+                **trigger_args
+            )
+            _JOB_SIGNATURES[job_id] = signature
+            action = "actualizado" if job_id in existing_job_ids else "cargado"
+            print(f"Job {action}: {job_id} -> {script}")
+        except Exception as e:
+            print(f"Error cargando job {job_id}: {e}")
 
     # Eliminar jobs que ya no están en la BD
     for job_id in existing_job_ids:
         if job_id not in db_job_ids:
             scheduler.remove_job(job_id)
+            _JOB_SIGNATURES.pop(job_id, None)
             print(f"Job eliminado: {job_id}")
+
+    for job_id in list(_JOB_SIGNATURES):
+        if job_id not in db_job_ids:
+            _JOB_SIGNATURES.pop(job_id, None)
 
 
 # ---------------------------------------------------------------------------

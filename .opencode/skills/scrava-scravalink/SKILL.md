@@ -315,6 +315,16 @@ Semantics:
 - The updater reloads jobs every 30 seconds; after saving `UpdateBehavior`, you do not need to restart the service.
 - `get_update_behavior(table)` returns the stored JSON; `get_correspondence_table_data()` lists all TableName/query/behavior rows.
 
+### 6b. Calendar of schedules (Scheduler tab)
+
+The QueriesAdmin Scheduler tab (`scrava_core/integrations/netsuite/schedule_calendar_ui.py`) shows every `UpdateBehavior` as calendar events. The pure logic (expansion, moves, validation, next run) lives in `scrava_core/integrations/netsuite/schedule_calendar.py` and does not import Streamlit.
+
+- A drag changes only `frecuencia`. `columna_periodo`, `fecha_base`, `fecha_tope` and `cleanup_unmatched` are kept.
+- Drag rules: `once` moves the date and time; `daily` changes the time; `monthly` changes the day (clamped to 1..28) and the time; `weekly` and `weekdays` replace the weekday and change the time (`mon-fri` becomes an explicit list). `interval` and custom `cron` shapes are not draggable; edit them with the form.
+- Recurring moves apply to the whole series and need confirmation. Moves to past dates are rejected.
+- The calendar is the `ScravaCalendar` component (Custom Component v2, own JS engine in `scrava_core/ui/widgets/calendar_assets/`, rendered in the page DOM). Gestures used: `moved`, `confirmed`, `cancelled`, `create`, `undo`. A series move waits in session state and is shown through `pending_confirmation`; `confirmed` saves it, while `cancelled` or a rejected move increments `revert_token`. Ctrl+Z inside the component emits `undo`. See `scrava-apppages` for the page protocol.
+- The new JSON is saved with `persist_schedule_behavior(table, json_text)`, which calls `mirror.change_update_behavior` (the same path as the form). Do not write `UpdateBehavior` with an ad-hoc `UPDATE`. The last saved move can be undone from the page.
+
 ### 7. Diagnostics and maintenance
 
 | Function | Use |

@@ -3,6 +3,7 @@
 from .ConfirmDialog import ConfirmDialog
 from .Kpicard import Kpicard
 from .LoadingSpinner import LoadingSpinner
+from .ScravaCalendar import CalendarResult, MovedEvent, ScravaCalendar
 from .data_table import (
 	ButtonColumn,
 	CheckboxColumn,
@@ -23,6 +24,9 @@ __all__ = [
 	"ConfirmDialog",
 	"Kpicard",
 	"LoadingSpinner",
+	"ScravaCalendar",
+	"CalendarResult",
+	"MovedEvent",
 	"DataTable",
 	"GenericColumn",
 	"TextColumn",
