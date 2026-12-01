@@ -1,0 +1,24 @@
+<section class="cal" id="cal" tabindex="-1" aria-label="Calendario de operaciones">
+  <div class="tb">
+    <div class="tb-left">
+      <span class="title" id="title"></span>
+      <button class="btn" id="today" type="button">Hoy</button>
+      <button class="btn icon" id="prev" type="button" aria-label="Período anterior"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button class="btn icon" id="next" type="button" aria-label="Período siguiente"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div>
+    <div class="tb-right">
+      <div class="seg" id="seg" role="group" aria-label="Vista">
+        <span class="thumb" id="thumb"></span>
+        <button type="button" data-v="week">Semana</button>
+        <button type="button" data-v="month">Mes</button>
+        <button type="button" data-v="agenda">Agenda</button>
+      </div>
+      <button class="btn" id="filterBtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"/></svg>Filtrar</button>
+    </div>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="legend"></div>
+  <div id="strip"></div>
+  <div id="confirm"></div>
+  <div id="view"></div>
+</section>
