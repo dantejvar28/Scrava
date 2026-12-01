@@ -2,6 +2,37 @@
 
 All notable changes to Scrava Core are documented here.
 
+## [Unreleased]
+
+### Added
+
+- `scrava_core.ui.widgets.ScravaCalendar`: calendar widget built as a Streamlit
+  Custom Component v2 with its own JavaScript engine, rendered in the page DOM
+  and without third-party calendar libraries. Week, Month and Agenda views;
+  continuous jobs in a strip; inline confirmation bar for series moves; details
+  popover with reschedule and delete; group filter, double-click to create and
+  Ctrl+Z undo. The palette is derived from the theme with a WCAG AA contrast
+  check. It returns a typed `CalendarResult` (`moved`, `confirmed`, `cancelled`,
+  `clicked`, `create`, `delete`, `undo` and the visible range). The widget does
+  not save changes; the page does.
+- Scheduler page: calendar view with drag and drop. Once, daily, weekly,
+  weekdays and monthly jobs can be moved; recurring moves apply to the whole
+  series after confirmation, past dates are rejected and the last move can be
+  undone. Interval and custom jobs are edited with the form.
+- ScravaLink: calendar of schedules in the QueriesAdmin Scheduler tab. A drag
+  changes only `frecuencia` in `UpdateBehavior`.
+- `scrava_core.scheduler.service.update_job` replaces the stored cron of a job.
+
+### Removed
+
+- `streamlit-calendar` dependency. The calendar no longer uses a third-party
+  calendar library.
+
+### Fixed
+
+- `load_jobs_from_db` re-registers a running job when its stored script or cron
+  changed. Before, edits saved in the database were not picked up until restart.
+
 ## [0.17.1] - 2026-11-30
 
 ### Fixed

@@ -44,7 +44,7 @@ pages use `core.*`.
 |---|---|---|
 | `scrava_core/pages/` | Core pages: users, sources, scheduler, notifications, recipes | `scrava-apppages` |
 | `scrava_core/integrations/netsuite/pages/` | ScravaLink page | `scrava-apppages` |
-| `scrava_core/ui/widgets/` | `Kpicard`, `DataTable`, `LoadingSpinner`, `ConfirmDialog`, column classes | `scrava-apppages` |
+| `scrava_core/ui/widgets/` | `Kpicard`, `DataTable`, `LoadingSpinner`, `ConfirmDialog`, `ScravaCalendar` (Custom Component v2, own JS engine), column classes | `scrava-apppages` |
 | `scrava_core/auth/` | SQL Server auth, bcrypt, roles | `scrava-modules` |
 | `scrava_core/db/` | Named connections, sources engine, intermediate DB, migrations | `scrava-modules` |
 | `scrava_core/events/` | Event bus and `notificable` decorator | `scrava-modules` |

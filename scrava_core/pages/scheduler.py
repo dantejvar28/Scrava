@@ -1,12 +1,10 @@
 import streamlit as st
-from streamlit_calendar import calendar as st_calendar
 import sqlite3
 import shutil
 import uuid
 import json
-from datetime import datetime, timedelta
-import calendar as pycal
-from dateutil.relativedelta import relativedelta
+from dataclasses import dataclass
+from datetime import date, datetime
 
 from scrava_core.config import load_config
 from scrava_core.profile import ProfileError, load_profile
@@ -15,6 +13,17 @@ from scrava_core.registry.operations import (
     discover_operation_specs,
 )
 from scrava_core.runtime import resolve_runtime
+from scrava_core.scheduler.calendar_events import (
+    MoveNotAllowed,
+    apply_move,
+    build_events,
+    classify_kind,
+    describe_move,
+    is_series,
+)
+from scrava_core.scheduler.service import update_job
+from scrava_core.ui.widgets import ScravaCalendar
+from scrava_core.ui.widgets.ScravaCalendar import CalendarResult, default_range
 
 PAGE_CONFIG={
     "id": "core.scheduler",
@@ -31,11 +40,19 @@ BASE_DIR = resolve_runtime().app_root
 DB_PATH = resolve_runtime().data_dir / "scheduler.db"
 LEGACY_DB_PATH = BASE_DIR / "SchedulingOperations" / "scheduler.db"
 
-DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+CALENDAR_KEY = "scheduler_calendar"
+RANGE_KEY = "scheduler_calendar_range"
+PENDING_MOVE_KEY = "scheduler_pending_move"
+LAST_CHANGE_KEY = "scheduler_last_change"
+FLASH_KEY = "scheduler_flash"
+REVERT_KEY = "scheduler_revert_token"
+FORM_OPEN_KEY = "scheduler_form_open"
+PREFILL_KEY = "scheduler_form_prefill"
+FORM_FREQ_KEY = "scheduler_form_frequency"
+FORM_DATE_KEY = "scheduler_form_date"
+FORM_TIME_KEY = "scheduler_form_time"
 
-# Migrar la base vieja la primera vez, para no perder las tareas existentes.
-if not DB_PATH.exists() and LEGACY_DB_PATH.exists():
-    shutil.copy2(LEGACY_DB_PATH, DB_PATH)
+FREQ_ONCE = "Una vez"
 
 # -------------------------
 # OPERACIONES
@@ -98,8 +115,23 @@ def display_name(script, specs):
 # -------------------------
 # DB
 # -------------------------
-def ensure_db():
-    conn = sqlite3.connect(DB_PATH)
+def ensure_storage():
+    """Create the scheduler DB folder, migrate the legacy DB and create tables.
+
+    Runs on every page render (idempotent) instead of at import time, so
+    importing this module has no filesystem side effects.
+    """
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    # Migrar la base vieja la primera vez, para no perder las tareas existentes.
+    if not DB_PATH.exists() and LEGACY_DB_PATH.exists():
+        shutil.copy2(LEGACY_DB_PATH, DB_PATH)
+
+    ensure_db()
+
+
+def ensure_db(db_path=None):
+    conn = sqlite3.connect(db_path or DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -123,11 +155,10 @@ def ensure_db():
     conn.commit()
     conn.close()
 
-ensure_db()
 
-def add_job(script, cron_dict):
+def add_job(script, cron_dict, db_path=None):
     job_id = str(uuid.uuid4())
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(db_path or DB_PATH)
     cur = conn.cursor()
     cur.execute(
         "INSERT INTO jobs (id, script, cron) VALUES (?, ?, ?)",
@@ -137,166 +168,311 @@ def add_job(script, cron_dict):
     conn.close()
     return job_id
 
-def remove_job(job_id):
-    conn = sqlite3.connect(DB_PATH)
+
+def remove_job(job_id, db_path=None):
+    conn = sqlite3.connect(db_path or DB_PATH)
     cur = conn.cursor()
     cur.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
     conn.commit()
     conn.close()
 
-def list_jobs():
-    conn = sqlite3.connect(DB_PATH)
+
+def list_jobs(db_path=None):
+    conn = sqlite3.connect(db_path or DB_PATH)
     cur = conn.cursor()
     cur.execute("SELECT id, script, cron FROM jobs")
     rows = cur.fetchall()
     conn.close()
     return rows
 
+
+def get_job(job_id, db_path=None):
+    """Return the (id, script, cron_json) row of a job, or None if it is gone."""
+    conn = sqlite3.connect(db_path or DB_PATH)
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id, script, cron FROM jobs WHERE id = ?", (job_id,))
+        return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def cron_from_row(row):
+    """Parse the cron dict of a (id, script, cron_json) row."""
+    return json.loads(row[2])
+
 # -------------------------
-# EVENTOS
+# EVENTOS Y MOVIMIENTOS (puros, probables sin Streamlit)
 # -------------------------
-def get_events_for_range(first_date: datetime, last_date: datetime, specs=None):
+def build_page_events(jobs, start, end, specs=None):
+    """Expand job rows into calendar events for ``[start, end]``."""
     specs = specs or {}
-    rows = list_jobs()
-    events = []
+    return build_events(
+        jobs,
+        start,
+        end,
+        label_for=lambda script: display_name(script, specs),
+    )
 
-    for job_id, script, cron_json in rows:
-        cron = json.loads(cron_json)
-        label = display_name(script, specs)
 
-        # ---------------------------------
-        # 0) CADA N MINUTOS U HORAS (PRIMERO)
-        # ---------------------------------
-        minute_cfg = cron.get("minute")
-        hour_cfg = cron.get("hour")
-        interval_label = None
+@dataclass(frozen=True)
+class MovePlan:
+    """A validated move: what to save, and what the user will be asked."""
 
-        if isinstance(minute_cfg, str) and minute_cfg.startswith("*/"):
-            interval_label = f"cada {int(minute_cfg.replace('*/', ''))} min"
-        elif (
-            minute_cfg in (0, "0")
-            and isinstance(hour_cfg, str)
-            and hour_cfg.startswith("*")
-        ):
-            step_hours = 1 if hour_cfg == "*" else int(hour_cfg.replace("*/", ""))
-            interval_label = f"cada {step_hours} h"
+    job_id: str
+    label: str
+    kind: str
+    before_json: str
+    after_json: str
+    needs_confirm: bool
+    description: str
 
-        if interval_label:
-            d = first_date.replace(hour=0, minute=0, second=0, microsecond=0)
 
-            while d <= last_date:
-                events.append({
-                    "id": f"{job_id}_{d.date().isoformat()}",
-                    "title": f"{label} ({interval_label})",
-                    "start": d.isoformat(),
-                    "allDay": True,
-                    "extendedProps": {
-                        "job_id": job_id,
-                        "type": "minute_recurrent"
-                    }
-                })
-                d += timedelta(days=1)
+def plan_move(moved, db_path=None, *, now=None):
+    """Validate a calendar move against the stored job. Saves nothing.
 
-            continue
+    Raises MoveNotAllowed if the job is gone, its schedule changed since the
+    calendar was drawn, or the move is not valid for the schedule kind.
+    """
+    row = get_job(moved.series_id, db_path)
+    if row is None:
+        raise MoveNotAllowed("La tarea ya no existe.")
 
-        # A partir de acá es cron "normal"
-        hour = int(cron.get("hour", 0))
-        minute = int(cron.get("minute", 0))
+    before = cron_from_row(row)
+    current_kind = classify_kind(before)
+    if current_kind != moved.kind:
+        raise MoveNotAllowed("La programación cambió. Recargá el calendario e intentá de nuevo.")
 
-        # 1) UNA VEZ
-        if "year" in cron and "month" in cron and "day" in cron:
-            try:
-                dt = datetime(
-                    int(cron["year"]),
-                    int(cron["month"]),
-                    int(cron["day"]),
-                    hour,
-                    minute
-                )
-            except:
-                continue
+    after = apply_move(before, moved.kind, moved.old_start, moved.new_start, now=now)
+    label = str(moved.extended_props.get("group") or row[1])
 
-            if first_date <= dt <= last_date:
-                events.append({
-                    "id": f"{job_id}_{dt.isoformat()}",
-                    "title": label,
-                    "start": dt.isoformat(),
-                    "extendedProps": {"job_id": job_id}
-                })
-            continue
+    return MovePlan(
+        job_id=row[0],
+        label=label,
+        kind=moved.kind,
+        before_json=row[2],
+        after_json=json.dumps(after),
+        needs_confirm=is_series(moved.kind),
+        description=describe_move(moved.kind, before, after, label),
+    )
 
-        # 2) DÍA DEL MES
-        if "day" in cron and "day_of_week" not in cron:
-            day_of_month = int(cron["day"])
-            cur = first_date.replace(day=1)
 
-            while cur <= last_date:
-                _, last_day = pycal.monthrange(cur.year, cur.month)
-                if 1 <= day_of_month <= last_day:
-                    dt = datetime(cur.year, cur.month, day_of_month, hour, minute)
-                    if first_date <= dt <= last_date:
-                        events.append({
-                            "id": f"{job_id}_{dt.isoformat()}",
-                            "title": label,
-                            "start": dt.isoformat(),
-                            "extendedProps": {"job_id": job_id}
-                        })
-                cur = (cur + timedelta(days=32)).replace(day=1)
-            continue
+def apply_plan(plan, db_path=None):
+    """Save a planned move. Raises MoveNotAllowed if the job no longer exists."""
+    if not update_job(plan.job_id, json.loads(plan.after_json), db_path or DB_PATH):
+        raise MoveNotAllowed("La tarea ya no existe.")
 
-        # 3) DÍAS DE SEMANA
-        if "day_of_week" in cron:
-            dow = cron["day_of_week"]
 
-            if dow == "mon-fri":
-                target_set = {"mon", "tue", "wed", "thu", "fri"}
-            else:
-                target_set = {p.strip() for p in dow.split(",")}
+def restore_cron(job_id, cron_json, db_path=None):
+    """Put back the cron a job had before a move (undo)."""
+    if not update_job(job_id, json.loads(cron_json), db_path or DB_PATH):
+        raise MoveNotAllowed("La tarea ya no existe.")
 
-            map_weekday = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-            d = first_date
 
-            while d <= last_date:
-                if map_weekday[d.weekday()] in target_set:
-                    dt = datetime(d.year, d.month, d.day, hour, minute)
-                    events.append({
-                        "id": f"{job_id}_{dt.isoformat()}",
-                        "title": label,
-                        "start": dt.isoformat(),
-                        "extendedProps": {"job_id": job_id}
-                    })
-                d += timedelta(days=1)
-            continue
+def handle_move(moved, db_path=None, *, now=None):
+    """Plan a move and save it when no confirmation is needed.
 
-        # 4) TODOS LOS DÍAS
-        d = first_date
-        while d <= last_date:
-            dt = datetime(d.year, d.month, d.day, hour, minute)
-            events.append({
-                "id": f"{job_id}_{dt.isoformat()}",
-                "title": label,
-                "start": dt.isoformat(),
-                "extendedProps": {"job_id": job_id}
-            })
-            d += timedelta(days=1)
+    Returns the plan. Single occurrences (``once``) are saved immediately; a
+    series is returned with ``needs_confirm=True`` and is not saved.
+    """
+    plan = plan_move(moved, db_path, now=now)
+    if not plan.needs_confirm:
+        apply_plan(plan, db_path)
+    return plan
 
-    return events
 
+def form_prefill(when):
+    """Widget values of "Programar tarea" for a slot clicked in the calendar.
+
+    Keys are the session_state keys of the form widgets. The frequency is
+    "Una vez" because a calendar slot is a single occurrence.
+    """
+    return {
+        FORM_FREQ_KEY: FREQ_ONCE,
+        FORM_DATE_KEY: when.date(),
+        FORM_TIME_KEY: when.time().replace(second=0, microsecond=0),
+    }
 
 # -------------------------
-# UI
+# UI HELPERS
 # -------------------------
-def Show():
-    st.title("📅 Programador de Operaciones")
+def _flash(message, level="toast"):
+    st.session_state[FLASH_KEY] = (level, message)
 
-    # operaciones
-    specs, registry_error = load_operation_registry()
-    if registry_error:
-        st.warning(
-            "No se pudieron descubrir las operaciones: "
-            f"{registry_error}"
-        )
 
+def _show_flash():
+    flash = st.session_state.pop(FLASH_KEY, None)
+    if not flash:
+        return
+    level, message = flash
+    if level == "error":
+        st.error(message)
+    else:
+        st.toast(message)
+
+
+def _bump_revert():
+    """Pide al componente que devuelva el evento a su lugar en el proximo run.
+
+    El componente conserva la posicion arrastrada hasta que cambie el token.
+    """
+    session = st.session_state
+    session[REVERT_KEY] = session.get(REVERT_KEY, 0) + 1
+
+
+def _reject_move(message):
+    """Un movimiento no se aplico: revierte en el cliente, avisa y redibuja."""
+    _bump_revert()
+    _flash(message, level="error")
+    st.rerun()
+
+
+def _current_range():
+    stored = st.session_state.get(RANGE_KEY)
+    if stored:
+        return stored
+    return default_range("month", date.today())
+
+
+def _range_changed(result: CalendarResult, built: tuple) -> bool:
+    """True si el rango visible no es el que se uso para armar los eventos.
+
+    Se compara contra ``built`` y no contra session_state: ScravaCalendar ya
+    guardo el rango nuevo con la misma clave (``<key>_range``) durante la
+    corrida, asi que comparar contra el estado daba "sin cambio" y los eventos
+    quedaban del rango anterior hasta el siguiente gesto.
+    """
+    return (result.range_start, result.range_end) != tuple(built)
+
+
+def _on_moved(moved):
+    """Guarda un movimiento de una ocurrencia, o propone el de una serie."""
+    session = st.session_state
+    try:
+        plan = handle_move(moved, DB_PATH, now=datetime.now())
+    except (MoveNotAllowed, sqlite3.Error) as exc:
+        _reject_move(f"No se pudo mover la tarea: {exc}")
+
+    if plan.needs_confirm:
+        # La serie queda en su nueva posicion hasta que el usuario responda
+        # con la barra del componente (pending_confirmation en el proximo run).
+        previous = session.get(PENDING_MOVE_KEY)
+        session[PENDING_MOVE_KEY] = plan
+        if previous is not None:
+            _bump_revert()  # la propuesta anterior vuelve a su lugar
+        st.rerun()
+
+    session[LAST_CHANGE_KEY] = plan
+    _flash("Tarea movida ✔️")
+    st.rerun()
+
+
+def _on_confirmed(moved):
+    """El usuario confirmo "Aplicar a la serie": guarda la propuesta."""
+    session = st.session_state
+    plan = session.get(PENDING_MOVE_KEY)
+    if plan is None or plan.job_id != moved.series_id:
+        _reject_move("La propuesta ya no está disponible.")
+
+    session.pop(PENDING_MOVE_KEY, None)
+    try:
+        apply_plan(plan, DB_PATH)
+    except (MoveNotAllowed, sqlite3.Error) as exc:
+        _reject_move(f"No se pudo mover la programación: {exc}")
+
+    session[LAST_CHANGE_KEY] = plan
+    _flash("Programación movida ✔️")
+    st.rerun()
+
+
+def _on_cancelled():
+    """El usuario cancelo la propuesta de una serie: descartarla y revertir."""
+    st.session_state.pop(PENDING_MOVE_KEY, None)
+    _bump_revert()
+    st.rerun()
+
+
+def _on_create(when):
+    """Precarga "Programar tarea" con el slot elegido y la abre.
+
+    El formulario se dibuja antes que el calendario, asi que sus widgets ya
+    existen en este run y Streamlit no admite cambiar sus claves aca. El
+    prefill queda pendiente y se aplica al inicio del proximo run.
+    """
+    session = st.session_state
+    session[PREFILL_KEY] = form_prefill(when)
+    session[FORM_OPEN_KEY] = True
+    st.rerun()
+
+
+def _apply_form_prefill():
+    """Aplica el prefill pendiente. Debe correr antes de dibujar el formulario."""
+    prefill = st.session_state.pop(PREFILL_KEY, None)
+    if prefill:
+        st.session_state.update(prefill)
+
+
+def _on_delete(series_id):
+    """Elimina una tarea. El componente ya pidio la confirmacion."""
+    session = st.session_state
+    try:
+        remove_job(series_id, DB_PATH)
+    except sqlite3.Error as exc:
+        _flash(f"No se pudo eliminar la tarea: {exc}", level="error")
+        st.rerun()
+
+    pending = session.get(PENDING_MOVE_KEY)
+    if pending is not None and pending.job_id == series_id:
+        session.pop(PENDING_MOVE_KEY, None)
+    last = session.get(LAST_CHANGE_KEY)
+    if last is not None and last.job_id == series_id:
+        session.pop(LAST_CHANGE_KEY, None)
+    _flash("Tarea eliminada ✔️")
+    st.rerun()
+
+
+def _undo_last_change():
+    """Deshace el ultimo cambio guardado (boton Deshacer o Ctrl+Z)."""
+    session = st.session_state
+    plan = session.get(LAST_CHANGE_KEY)
+    if plan is None:
+        return
+    try:
+        restore_cron(plan.job_id, plan.before_json, DB_PATH)
+    except (MoveNotAllowed, sqlite3.Error) as exc:
+        _flash(f"No se pudo deshacer: {exc}", level="error")
+        st.rerun()
+    session.pop(LAST_CHANGE_KEY, None)
+    _flash("Cambio deshecho ✔️")
+    st.rerun()
+
+
+def _render_undo():
+    plan = st.session_state.get(LAST_CHANGE_KEY)
+    if plan is None:
+        return
+    if st.button("↶ Deshacer último cambio", key="scheduler_undo_btn"):
+        _undo_last_change()
+
+
+def _handle_gestures(result: CalendarResult):
+    """Atiende los disparadores del run. Cada uno llega una sola vez."""
+    if result.moved is not None:
+        _on_moved(result.moved)
+    if result.confirmed is not None:
+        _on_confirmed(result.confirmed)
+    if result.cancelled:
+        _on_cancelled()
+    if result.create is not None:
+        _on_create(result.create)
+    if result.delete:
+        _on_delete(result.delete)
+    if result.undo:
+        _undo_last_change()
+
+
+def _render_form_body(specs):
+    session = st.session_state
     options = sorted(
         specs,
         key=lambda operation_id: (specs[operation_id].name.lower(), operation_id),
@@ -318,14 +494,15 @@ def Show():
     with col_freq:
         frecuencia = st.selectbox(
             "Frecuencia",
-            ["Una vez", "Todos los días", "Lunes a viernes",
+            [FREQ_ONCE, "Todos los días", "Lunes a viernes",
              "Día específico del mes", "Días de la semana",
-             "Cada N minutos/horas"]
+             "Cada N minutos/horas"],
+            key=FORM_FREQ_KEY,
         )
 
     with col_date:
-        if frecuencia == "Una vez":
-            fecha = st.date_input("Fecha")
+        if frecuencia == FREQ_ONCE:
+            fecha = st.date_input("Fecha", key=FORM_DATE_KEY)
         elif frecuencia == "Día específico del mes":
             dia_mes = st.number_input("Día del mes", 1, 28, 1)
         elif frecuencia == "Días de la semana":
@@ -362,11 +539,11 @@ def Show():
         else:
             st.write("—")
 
-    if "hora_default" not in st.session_state:
-        st.session_state.hora_default = datetime.now().replace(minute=0, second=0).time()
+    if FORM_TIME_KEY not in session:
+        session[FORM_TIME_KEY] = datetime.now().replace(minute=0, second=0, microsecond=0).time()
 
     with col_time:
-        hora = st.time_input("Hora", value=st.session_state.hora_default)
+        hora = st.time_input("Hora", key=FORM_TIME_KEY)
 
     cron = {}
 
@@ -374,7 +551,7 @@ def Show():
         cron["hour"] = hora.hour
         cron["minute"] = hora.minute
 
-    if frecuencia == "Una vez":
+    if frecuencia == FREQ_ONCE:
         cron.update({"year": fecha.year, "month": fecha.month, "day": fecha.day})
     elif frecuencia == "Lunes a viernes":
         cron["day_of_week"] = "mon-fri"
@@ -397,84 +574,55 @@ def Show():
 
     if st.button("📌 Programar tarea"):
         add_job(selected_script, cron)
-        st.success("Tarea programada ✔️")
+        session.pop(FORM_OPEN_KEY, None)
+        _flash("Tarea programada ✔️")
         st.rerun()
 
-    st.write("### 🗓 Tareas programadas")
 
-    # Estado inicial
-    if "calendar_start" not in st.session_state:
-        today = datetime.now()
-        _, last = pycal.monthrange(today.year, today.month)
-        st.session_state.calendar_start = datetime(today.year, today.month, 1)
-        st.session_state.calendar_end = datetime(today.year, today.month, last)
+# -------------------------
+# UI
+# -------------------------
+def Show():
+    ensure_storage()
+    _show_flash()
 
-    now = datetime.now()
-    visible_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    st.title("📅 Programador de Operaciones")
 
-    # Fecha dentro de 6 meses
-    six_months_later = visible_start + relativedelta(months=6)
+    # operaciones
+    specs, registry_error = load_operation_registry()
+    if registry_error:
+        st.warning(
+            "No se pudieron descubrir las operaciones: "
+            f"{registry_error}"
+        )
 
-    # Último día del mes 6 meses después
-    last_day = pycal.monthrange(six_months_later.year, six_months_later.month)[1]
-    visible_end = six_months_later.replace(day=last_day, hour=23, minute=59, second=59)
-    events = get_events_for_range(visible_start, visible_end, specs)
+    session = st.session_state
+    jobs = list_jobs(DB_PATH)
 
-    returned_data = st_calendar(
-        events=events,
-        options={
-            "initialView": "dayGridMonth",
-            "editable": False,
-            "selectable": False,
-            "headerToolbar": {
-                "left": "prev,next today",
-                "center": "title",
-                "right": "dayGridMonth"
-            },
-            "customCallbacks": {
-                "viewDidMount": True,
-                "viewDidUpdate": True,
-                "eventClick": True
-            }
-        }
+    # El formulario va primero; el calendario (y sus gestos) despues.
+    _apply_form_prefill()
+    form_open = bool(session.get(FORM_OPEN_KEY))
+    with st.expander("Programar tarea", expanded=(not jobs) or form_open):
+        _render_form_body(specs)
+
+    start, end = _current_range()
+    events = build_page_events(jobs, start, end, specs)
+    pending = session.get(PENDING_MOVE_KEY)
+
+    result = ScravaCalendar(
+        events,
+        key=CALENDAR_KEY,
+        view="month",
+        editable=True,
+        pending_confirmation=pending.description if pending is not None else None,
+        revert_token=session.get(REVERT_KEY, 0),
     )
 
-    # -------------------------
-    # FIX: Detectar cambio de mes
-    # -------------------------
-    if returned_data and isinstance(returned_data, dict):
+    # El rango se guarda antes de atender los gestos; si cambio, se redibuja
+    # al final para cargar los eventos del periodo nuevo.
+    range_changed = _range_changed(result, (start, end))
+    _handle_gestures(result)
+    if range_changed:
+        st.rerun()
 
-        view_info = None
-
-        if "viewDidMount" in returned_data:
-            view_info = returned_data["viewDidMount"]["view"]
-
-        if "viewDidUpdate" in returned_data:
-            view_info = returned_data["viewDidUpdate"]["view"]
-
-        if view_info:
-            try:
-                new_start = datetime.fromisoformat(view_info["currentStart"])
-                new_end = datetime.fromisoformat(view_info["currentEnd"]) - timedelta(days=1)
-
-                if new_start != visible_start or new_end != visible_end:
-                    st.session_state.calendar_start = new_start
-                    st.session_state.calendar_end = new_end
-                    st.rerun()
-            except:
-                pass
-    if returned_data and "eventClick" in returned_data:
-
-        ev = returned_data["eventClick"]["event"]
-
-        job_id = ev["extendedProps"]["job_id"]
-        title = ev["title"]
-        start = ev["start"]
-
-        st.warning(f"🗑 ¿Eliminar la tarea?\n\n**{title}**\nFecha: {start}")
-
-        if st.button("Eliminar tarea definitivamente"):
-            remove_job(job_id)
-            st.success("Tarea eliminada ✔️")
-            st.rerun()
-    
+    _render_undo()

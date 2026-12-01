@@ -60,6 +60,58 @@ from scrava_core.ui.widgets import Kpicard, DataTable, LoadingSpinner, ConfirmDi
 - Long operations: `LoadingSpinner` created before the slow call and cleared
   afterwards; use `overlay=True` by default.
 - Destructive actions: `ConfirmDialog`.
+- Calendars: `ScravaCalendar` is a Streamlit Custom Component v2 with its own
+  vanilla JS engine (`scrava_core/ui/widgets/calendar_assets/`). It renders in
+  the page DOM, with no third-party calendar library. Views:
+  Semana, Mes and Agenda (Agenda is automatic below 720 px wide). It returns a
+  `CalendarResult` and does not save anything; the page validates and saves.
+
+```python
+from scrava_core.ui.widgets import ScravaCalendar
+
+events = [
+    {
+        "id": "job-7",
+        "title": "Export diario",
+        "start": "2026-12-05T08:00:00",
+        "extendedProps": {
+            "series_id": "job-7",
+            "kind": "daily",
+            "group": "Exports",
+            "source": "scheduler",
+            "frequency": "Every day at 08:00",
+            "every": None,
+            "next_run": "2026-12-05T08:00:00",
+            "frequency_json": "",
+        },
+    },
+]
+result = ScravaCalendar(
+    events,
+    key="my_calendar",
+    view="month",
+    editable=True,
+    pending_confirmation=st.session_state.get("my_pending_text"),  # None when no series move is pending
+    revert_token=st.session_state.get("my_revert_token", 0),
+)
+```
+
+Calendar gestures, one per run. Each trigger arrives once: handle it in the run
+that received it and do not store it.
+
+| Field | Page action |
+|---|---|
+| `moved` | `kind == "once"`: validate and save now. Series: validate, store the plan in `st.session_state`, pass its text as `pending_confirmation` and rerun. A rejected or unsaved move: increment `revert_token` and rerun. |
+| `confirmed` | Save the stored plan for `confirmed.series_id`, clear it and rerun. |
+| `cancelled` | Drop the stored plan and increment `revert_token`. |
+| `create` | Prefill the new-job form with the datetime. |
+| `delete` | Delete the job with this `series_id`. The component offers it only for `source == "scheduler"`. |
+| `undo` | Revert the last saved change (Ctrl+Z inside the component). |
+| `clicked` | Optional; the popover already shows the event details. |
+
+The component keeps the chosen view and visible range in `st.session_state`
+under `<key>_view` and `<key>_range`. Do not use `st.dialog` or a refresh token
+for calendar confirmations: the component shows the confirmation bar itself.
 
 ## Template
 
