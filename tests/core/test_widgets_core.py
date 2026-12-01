@@ -50,6 +50,13 @@ def test_widget_classes_are_declared_in_the_package_all():
         assert name in widgets.__all__, name
 
 
+def test_scrava_calendar_is_exported_from_the_package():
+    for name in ("ScravaCalendar", "CalendarResult", "MovedEvent"):
+        assert hasattr(widgets, name), f"missing export: {name}"
+        assert name in widgets.__all__, name
+    assert callable(widgets.ScravaCalendar)
+
+
 def test_submodules_expose_the_same_objects_as_the_package():
     assert SubmoduleKpicard is widgets.Kpicard
     assert SubmoduleLoadingSpinner is widgets.LoadingSpinner

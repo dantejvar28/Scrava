@@ -13,6 +13,11 @@ from scrava_core.integrations.netsuite import query_constructor as tqc
 from scrava_core.runtime import resolve_runtime
 from scrava_core.ui.widgets.ConfirmDialog import ConfirmDialog
 from scrava_core.ui.widgets.LoadingSpinner import LoadingSpinner
+from scrava_core.integrations.netsuite.schedule_calendar_ui import (
+    persist_schedule_behavior,
+    render_schedule_calendar,
+    rows_from_dataframe,
+)
 
 PAGE_CONFIG={
     "id": "core.scravalink",
@@ -1697,6 +1702,17 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
             return
         delete_mirror_options(mirror_name)
 
+def _render_schedule_calendar_block():
+    """Calendario de actualizaciones, debajo del formulario del Scheduler."""
+    data = st.session_state.get("correspondence_data")
+    if not isinstance(data, pd.DataFrame):
+        return
+    if not data.empty and "TableName" not in data.columns:
+        return
+    st.divider()
+    render_schedule_calendar(rows_from_dataframe(data), persist_schedule_behavior)
+
+
 def Show():
     with LoadingSpinner("Obteniendo Consultas...", overlay=True):
         if st.session_state.get("correspondence_data") is None:
@@ -2310,7 +2326,7 @@ def Show():
             st.subheader("Previsualización de datos:")
             st.dataframe(st.session_state.new_query_preview_data)        
     
-    with tab3:
+    def _render_scheduler_tab():
         st.header("Scheduler")
         data_for_scheduler = st.session_state.correspondence_data if "correspondence_data" in st.session_state else None
         if not isinstance(data_for_scheduler, pd.DataFrame) or data_for_scheduler.empty or "TableName" not in data_for_scheduler.columns:
@@ -2320,6 +2336,9 @@ def Show():
             except Exception as e:
                 st.warning("No hay datos en QueryCorrespondence para configurar el scheduler.")
                 return
+
+        if isinstance(st.session_state.get("correspondence_data"), pd.DataFrame):
+            data_for_scheduler = st.session_state.correspondence_data
 
         table_options = sorted({str(value).strip() for value in data_for_scheduler["TableName"].dropna().tolist() if str(value).strip()})
         if not table_options:
@@ -2785,3 +2804,7 @@ def Show():
                             st.rerun()
                 except Exception as e:
                     st.error(f"Error al quitar la operación de scheduling: {e}")
+
+    with tab3:
+        _render_scheduler_tab()
+        _render_schedule_calendar_block()
