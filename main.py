@@ -285,7 +285,9 @@ def ShowSideBar():
     elif page_config:
         try:
             if st.session_state.levelAccess>=page_config["MinRolAccess"]:
-                st.cache_data.clear()
+                if nav.get_last_rendered_page() != current:
+                    st.cache_data.clear()
+                    st.cache_resource.clear()
                 st.cache_resource.clear()
                 page_config["module"].Show()
             else:
