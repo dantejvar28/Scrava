@@ -378,8 +378,6 @@ See [docs/updates.md](docs/updates.md) for the full reference.
 - [docs/profiles.md](docs/profiles.md) — profile development guide.
 - [docs/updates.md](docs/updates.md) — optional component updates and TUI.
 - [docs/development.md](docs/development.md) — local setup and Docker SQL Server.
-- [docs/migration-plan.md](docs/migration-plan.md) — migration plan that produced
-  this repository.
 
 ## License
 
