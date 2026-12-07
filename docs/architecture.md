@@ -166,4 +166,3 @@ dates are rejected. The last saved move can be undone from the page.
 
 - [Profiles](profiles.md)
 - [Development](development.md)
-- [Migration plan](migration-plan.md)
