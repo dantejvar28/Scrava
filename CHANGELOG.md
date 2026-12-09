@@ -4,6 +4,14 @@ All notable changes to Scrava Core are documented here.
 
 ## [Unreleased]
 
+## [0.18.02] - 2026-12-09
+
+### Fixed
+
+- ScravaLink: the query editor expanders stay open when adding or deleting a
+  column, join or clause (stateful expanders that request to stay open on the
+  next rerun).
+
 ## [0.18.0] - 2026-12-01
 
 ### Added
