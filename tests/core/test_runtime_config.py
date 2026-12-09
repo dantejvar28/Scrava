@@ -5,6 +5,7 @@ These tests are pure unit tests: no database, no Streamlit and no network.
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -309,7 +310,9 @@ def test_ensure_directories_creates_expected_dirs(tmp_path: Path) -> None:
 
 
 def test_api_reexports() -> None:
-    assert api.__version__ == scrava_core.__version__ == "0.18.0"
+    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    declared = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    assert api.__version__ == scrava_core.__version__ == declared
     assert api.AppRuntime is AppRuntime
     assert api.resolve_runtime is resolve_runtime
     assert api.AppConfig is AppConfig
