@@ -632,6 +632,38 @@ def _ensure_query_editor_widget_state(columns, joins, filters, key_prefix=""):
         st.session_state.setdefault(f"{key_prefix}filter_condition_{index}", filter_value)
 
 
+TAB2_COLUMNS_EXPANDER_KEY = "tab2_columns_expander"
+TAB2_JOINS_EXPANDER_KEY = "tab2_joins_expander"
+TAB2_CLAUSES_EXPANDER_KEY = "tab2_clauses_expander"
+
+
+def _keep_open_flag_key(expander_key):
+    return f"_{expander_key}_keep_open"
+
+
+def _request_editor_expander_open(expander_key):
+    """Pide que el expander quede abierto en el próximo rerun.
+
+    El estado de un widget no se puede escribir después de crearlo en la misma
+    ejecución, así que se deja una marca y ``_editor_expander`` la aplica antes
+    de dibujarlo.
+    """
+    st.session_state[_keep_open_flag_key(expander_key)] = True
+
+
+def _editor_expander(label, expander_key):
+    """Expander del editor que conserva su estado abierto entre reruns.
+
+    Agregar o eliminar filas (columnas, joins, cláusulas) llama a ``st.rerun()``.
+    Un ``st.expander`` sin estado se vuelve a dibujar cerrado y el usuario debe
+    desplegarlo otra vez. Con ``key`` + ``on_change="rerun"`` Streamlit guarda
+    si está abierto en ``st.session_state[expander_key]`` y lo respeta.
+    """
+    if st.session_state.pop(_keep_open_flag_key(expander_key), False):
+        st.session_state[expander_key] = True
+    return st.expander(label, key=expander_key, on_change="rerun")
+
+
 def _clear_query_editor_widget_state(key_prefix=""):
     widget_prefixes = (
         f"{key_prefix}col_name_",
@@ -1316,7 +1348,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
     else:
         st.caption("Sin cambios pendientes")
     
-    with st.expander("Columnas"):
+    with _editor_expander("Columnas", TAB2_COLUMNS_EXPANDER_KEY):
         with st.container():
             delete_column_index = None
             for i, column in enumerate(st.session_state.columns):
@@ -1347,6 +1379,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                     st.session_state.joins,
                     st.session_state.filters,
                 )
+                _request_editor_expander_open(TAB2_COLUMNS_EXPANDER_KEY)
                 st.rerun()
             if add_column:
                 st.session_state.columns = updated_columns + [{"column": "", "alias": ""}]
@@ -1356,6 +1389,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                     st.session_state.joins,
                     st.session_state.filters,
                 )
+                _request_editor_expander_open(TAB2_COLUMNS_EXPANDER_KEY)
                 st.rerun()
             if save_columns:
                 st.session_state.tab2_clause_rows = _collect_clause_rows_from_widget_state(st.session_state.tab2_clause_rows, "tab2_")
@@ -1376,7 +1410,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                 st.session_state.tab2_saved_signature_query_path = st.session_state.query_file_path
                 st.success("Columnas guardadas correctamente")
         
-    with st.expander("Joins"):    
+    with _editor_expander("Joins", TAB2_JOINS_EXPANDER_KEY):
         with st.container():
             delete_join_index = None
             for i, join in enumerate(st.session_state.joins):
@@ -1408,6 +1442,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                     st.session_state.joins,
                     st.session_state.filters,
                 )
+                _request_editor_expander_open(TAB2_JOINS_EXPANDER_KEY)
                 st.rerun()
             if add_join:
                 st.session_state.joins = updated_joins + [{"table": "", "condition": ""}]
@@ -1417,6 +1452,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                     st.session_state.joins,
                     st.session_state.filters,
                 )
+                _request_editor_expander_open(TAB2_JOINS_EXPANDER_KEY)
                 st.rerun()
             if save_joins:
                 st.session_state.tab2_clause_rows = _collect_clause_rows_from_widget_state(st.session_state.tab2_clause_rows, "tab2_")
@@ -1437,7 +1473,7 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                 st.session_state.tab2_saved_signature = current_tab2_signature
                 st.session_state.tab2_saved_signature_query_path = st.session_state.query_file_path
                 st.success("Joins guardados correctamente")
-    with st.expander("Cláusulas SQL"):
+    with _editor_expander("Cláusulas SQL", TAB2_CLAUSES_EXPANDER_KEY):
         st.caption("Agrega líneas y elige el tipo de cláusula para cada una.")
         with st.container():
             delete_clause_index = None
@@ -1479,12 +1515,14 @@ def render_query_editor(query_file, query_componets=None, engines=None, query_ca
                     st.session_state.tab2_clause_rows = [{"type": "where", "value": ""}]
                 _clear_clause_rows_widget_state("tab2_")
                 _sync_clause_rows_widget_state(st.session_state.tab2_clause_rows, "tab2_")
+                _request_editor_expander_open(TAB2_CLAUSES_EXPANDER_KEY)
                 st.rerun()
 
             if add_clause:
                 st.session_state.tab2_clause_rows.append({"type": "where", "value": ""})
                 _clear_clause_rows_widget_state("tab2_")
                 _sync_clause_rows_widget_state(st.session_state.tab2_clause_rows, "tab2_")
+                _request_editor_expander_open(TAB2_CLAUSES_EXPANDER_KEY)
                 st.rerun()
 
             tab2_query_clauses = _build_query_clauses_from_rows(st.session_state.tab2_clause_rows)
