@@ -4,6 +4,8 @@ All notable changes to Scrava Core are documented here.
 
 ## [Unreleased]
 
+## [0.18.03] - 2026-12-09
+
 ### Added
 
 - Sidebar: administrators (level 100) see a notice with a link to the latest GitHub
