@@ -4,6 +4,17 @@ All notable changes to Scrava Core are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Sidebar: administrators (level 100) see a notice with a link to the latest GitHub
+  release when it is newer than the installed core (`scrava_core.release_check`;
+  cached in-process, silent if GitHub is unreachable).
+
+### Fixed
+
+- `scrava_core.__version__` was left at 0.18.0 in the 0.18.02 release; it now
+  matches `pyproject.toml`.
+
 ## [0.18.02] - 2026-12-09
 
 ### Fixed
