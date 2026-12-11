@@ -491,6 +491,31 @@ def import_schema(tableName):
             return {}
 
 
+def _to_db_param(value):
+    """Convierte un valor del DataFrame en un parámetro que pyodbc acepta.
+
+    pandas representa las celdas vacías como NaN/NaT y pyodbc rechaza NaN e inf
+    con ``22003 Numeric value out of range`` aunque la columna destino sea de
+    texto. SQL NULL se manda como None; los escalares de numpy se pasan a tipos
+    nativos de Python.
+    """
+    if value is None:
+        return None
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if hasattr(value, "item"):
+        try:
+            return value.item()
+        except (AttributeError, ValueError):
+            return value
+    return value
+
+
 def _executemany_with_retry(conn, cursor, insert_query, rows, max_retries=3):
     """
     Ejecuta executemany y reintenta el lote ante errores transitorios de conexión
@@ -607,11 +632,12 @@ def insert_new_data_validated(
             fin = min(inicio + batch_size, total_rows)
 
             # Se materializa solo el lote actual: la memoria queda acotada por batch_size
-            lote = list(
-                df.iloc[inicio:fin][cols_to_insert]
+            lote = [
+                tuple(_to_db_param(value) for value in row)
+                for row in df.iloc[inicio:fin][cols_to_insert]
                   .astype(object)
                   .itertuples(index=False, name=None)
-            )
+            ]
 
             conn, cursor = _executemany_with_retry(
                 conn, cursor, insert_query, lote, max_retries=max_retries

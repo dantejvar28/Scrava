@@ -16,8 +16,11 @@ import scrava_core.navigation as nav
 from scrava_core.config import DEFAULT_ROLES, load_config
 from scrava_core.profile import load_profile, profile_package_dir
 from scrava_core.registry import resolve_page_id
+from scrava_core.release_check import available_update
 from scrava_core.runtime import ensure_directories, resolve_runtime
 from scrava_core.ui.theme import apply_theme, logo_data_uri
+
+ADMIN_LEVEL = 100
 
 dotenv_path = Path(__file__).resolve().parents[0] / "LoginDB" / "ThisServer.env"
 load_dotenv(dotenv_path=dotenv_path, override=True)
@@ -276,6 +279,13 @@ def ShowSideBar():
     userName=st.session_state.user_email.split("@")[0]
     st.sidebar.markdown(f"**Usuario:** {userName}")
     st.sidebar.markdown(f"**Rol:** {st.session_state.user_role}")
+    # Aviso de nueva versión del core: solo para administradores (nivel 100).
+    if (st.session_state.get("levelAccess") or 0) >= ADMIN_LEVEL:
+        _release = available_update()
+        if _release is not None:
+            st.sidebar.info(
+                f"Nueva versión disponible: [{_release.tag}]({_release.url})"
+            )
 
     # Mostrar página actual
     current = _ensure_current_page()
