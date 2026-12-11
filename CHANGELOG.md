@@ -4,6 +4,15 @@ All notable changes to Scrava Core are documented here.
 
 ## [Unreleased]
 
+## [0.18.04] - 2026-12-11
+
+### Fixed
+
+- Sources: validated inserts (`insert_new_data_validated`) send SQL NULL instead of
+  `NaN`/`NaT`/`pd.NA`/`inf`. pyodbc rejected those values with error 22003 even when
+  the target column was `nvarchar`, which broke uploads with empty numeric cells.
+  The new `_to_db_param` helper also converts numpy scalars to native types.
+
 ## [0.18.03] - 2026-12-09
 
 ### Added

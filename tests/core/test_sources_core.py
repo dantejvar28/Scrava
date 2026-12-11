@@ -134,3 +134,63 @@ def test_sources_connection_is_isolated_from_main_db(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "DATABASE=SOURCES_DB" in result.stdout, result.stdout
     assert "MAIN_DB" not in result.stdout
+
+
+def test_to_db_param_turns_nan_and_inf_into_null():
+    import numpy as np
+    import pandas as pd
+
+    assert sources._to_db_param(float("nan")) is None
+    assert sources._to_db_param(float("inf")) is None
+    assert sources._to_db_param(float("-inf")) is None
+    assert sources._to_db_param(np.nan) is None
+    assert sources._to_db_param(pd.NaT) is None
+    assert sources._to_db_param(pd.NA) is None
+    assert sources._to_db_param(None) is None
+    assert sources._to_db_param("abc") == "abc"
+    assert sources._to_db_param(1.5) == 1.5
+    value = sources._to_db_param(np.int64(30712345678))
+    assert value == 30712345678 and type(value) is int
+
+
+def test_insert_new_data_validated_sends_null_for_empty_cells(monkeypatch):
+    """Empty numeric cells (NaN) must reach pyodbc as None, not NaN (error 22003)."""
+    import numpy as np
+    import pandas as pd
+
+    sent_rows = []
+
+    class FakeCursor:
+        fast_executemany = False
+
+        def execute(self, *args, **kwargs):
+            return None
+
+        def executemany(self, query, rows):
+            sent_rows.extend(rows)
+
+        def close(self):
+            return None
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+        def commit(self):
+            return None
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(sources, "get_connection", lambda: FakeConn())
+
+    df = pd.DataFrame(
+        {
+            "Texto": ["a", None],
+            "Monto": [1.5, np.nan],
+            "Infinito": [np.inf, 2.0],
+        }
+    )
+    sources.insert_new_data_validated(df, "Tabla", "SYS1", "user@example.com")
+
+    assert sent_rows == [("a", 1.5, None, "SYS1"), (None, None, 2.0, "SYS1")]
