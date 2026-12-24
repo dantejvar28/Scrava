@@ -15,7 +15,11 @@ from scrava_core.auth.base import (
     hash_password,
     verify_password,
 )
-from scrava_core.auth.sqlserver import SqlServerAuthProvider, quote_identifier
+from scrava_core.auth.sqlserver import (
+    SqlServerAuthProvider,
+    ensure_users_table,
+    quote_identifier,
+)
 from scrava_core.config import AuthConfig
 
 
@@ -437,3 +441,40 @@ def test_level_column_overrides_the_role_ladder():
 
     assert auth.get_user("user@ceven.com").level == 42
     assert "[LevelAccess]" in manager.select_calls[0][1]
+
+
+def test_ensure_users_table_skips_create_when_table_exists():
+    manager = FakeManager(rows=[(1,)])
+
+    created = ensure_users_table(manager, EMPTY_AUTH_CONFIG)
+
+    assert created is False
+    assert len(manager.select_calls) == 1
+    assert manager.select_calls[0][0] == "main"
+    assert manager.select_calls[0][2] == ("[Usuarios]",)
+    assert manager.execute_calls == []
+
+
+def test_ensure_users_table_creates_missing_table():
+    manager = FakeManager(rows=[(0,)])
+    config = AuthConfig(
+        connection="main",
+        users_table="dbo.Users",
+        email_column="Mail",
+        password_column="Hash",
+        name_column="Name",
+        role_column="Role",
+    )
+
+    created = ensure_users_table(manager, config)
+
+    assert created is True
+    assert len(manager.execute_calls) == 1
+    conn_name, sql, params = manager.execute_calls[0]
+    assert conn_name == "main"
+    assert params == ("[dbo].[Users]",)
+    assert "CREATE TABLE [dbo].[Users]" in sql
+    assert "[Mail] NVARCHAR(255) NOT NULL PRIMARY KEY" in sql
+    assert "[Hash] NVARCHAR(255) NOT NULL" in sql
+    assert "[Name] NVARCHAR(150) NOT NULL" in sql
+    assert "[Role] NVARCHAR(100) NOT NULL" in sql

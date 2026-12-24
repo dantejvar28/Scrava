@@ -211,3 +211,37 @@ def test_read_log_tail_caps_huge_lines(monkeypatch, tmp_path: Path):
     assert all(
         len(line) <= process_supervisor.MAX_LOG_LINE_CHARS + 4 for line in lines
     )
+
+
+def test_cli_main_verifies_users_table_before_tui(monkeypatch):
+    calls: list[str] = []
+
+    monkeypatch.setattr("sys.argv", ["app_admin_cli.py"])
+    monkeypatch.setattr(cli, "initialize_users_table", lambda: calls.append("users") or True)
+    monkeypatch.setattr(cli, "run_tui", lambda: calls.append("tui") or 0)
+
+    assert cli.main() == 0
+    assert calls == ["users", "tui"]
+
+
+def test_cli_initialize_app_components_verifies_users_table(monkeypatch):
+    calls: list[str] = []
+
+    monkeypatch.setattr(cli, "initialize_required_directories", lambda: calls.append("dirs"))
+    monkeypatch.setattr(cli, "initialize_users_table", lambda: calls.append("users") or True)
+    monkeypatch.setattr(cli, "initialize_scravalink_components", lambda: calls.append("scravalink"))
+
+    cli.initialize_app_components()
+
+    assert calls == ["dirs", "users", "scravalink"]
+
+
+def test_cli_initialize_users_table_handles_db_error(monkeypatch):
+    import scrava_core.auth.sqlserver as auth_sqlserver
+
+    def _fail(*_args, **_kwargs):
+        raise RuntimeError("db offline")
+
+    monkeypatch.setattr(auth_sqlserver, "ensure_users_table", _fail)
+
+    assert cli.initialize_users_table() is False

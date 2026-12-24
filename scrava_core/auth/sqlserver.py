@@ -28,7 +28,7 @@ from scrava_core.auth.base import (
 from scrava_core.config import AuthConfig
 from scrava_core.db.connections import ConnectionManager
 
-__all__ = ["SqlServerAuthProvider"]
+__all__ = ["SqlServerAuthProvider", "ensure_users_table"]
 
 _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$#@ ]*$")
 
@@ -254,7 +254,7 @@ class SqlServerAuthProvider(AuthProvider):
                 return name
         raise AuthError(
             f"Unknown role '{role}'. Configured roles: "
-            f"{', '.join(sorted(self._roles, key=self._roles.get, reverse=True))}"
+            f"{', '.join(sorted(self._roles, key=lambda name: self._roles[name], reverse=True))}"
         )
 
     # -- provider API -------------------------------------------------------
@@ -385,3 +385,45 @@ class SqlServerAuthProvider(AuthProvider):
         return self._row_to_user(
             row, role_override=role, level_override=self._roles.get(role, 0)
         )
+
+
+def ensure_users_table(
+    manager: ConnectionManager,
+    config: AuthConfig | None = None,
+    *,
+    connection: str | None = None,
+) -> bool:
+    """Ensure the configured users table exists in SQL Server.
+
+    Returns ``True`` when the table was created and ``False`` when it already
+    existed.
+    """
+    cfg = config or AuthConfig()
+    conn_name = connection or cfg.connection or "main"
+    table = quote_identifier(cfg.users_table)
+    email_col = quote_identifier(cfg.email_column)
+    password_col = quote_identifier(cfg.password_column)
+    name_col = quote_identifier(cfg.name_column)
+    role_col = quote_identifier(cfg.role_column)
+
+    rows = manager.select(
+        conn_name,
+        "SELECT CASE WHEN OBJECT_ID(?, N'U') IS NULL THEN 0 ELSE 1 END",
+        (table,),
+    )
+    if rows and int(rows[0][0]) == 1:
+        return False
+
+    create_sql = (
+        f"IF OBJECT_ID(?, N'U') IS NULL\n"
+        f"BEGIN\n"
+        f"    CREATE TABLE {table} (\n"
+        f"        {email_col} NVARCHAR(255) NOT NULL PRIMARY KEY,\n"
+        f"        {password_col} NVARCHAR(255) NOT NULL,\n"
+        f"        {name_col} NVARCHAR(150) NOT NULL,\n"
+        f"        {role_col} NVARCHAR(100) NOT NULL\n"
+        f"    );\n"
+        f"END"
+    )
+    manager.execute(conn_name, create_sql, (table,))
+    return True

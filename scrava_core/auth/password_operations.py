@@ -46,7 +46,10 @@ def check_password(username,password):
     try:
         # Aquí deberías implementar la lógica para verificar el usuario y la contraseña
         passwordBytes = password.encode('utf-8')
-        result = bcrypt.checkpw(passwordBytes, db.get_user_data(username))
+        stored_hash = db.get_user_data(username)
+        if stored_hash is None:
+            return False
+        result = bcrypt.checkpw(passwordBytes, stored_hash)
         if result:
             return True
         return False

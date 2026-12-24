@@ -85,9 +85,36 @@ def initialize_scravalink_components():
     print(f"[init] Consultas detectadas: {len(query_files)}")
 
 
+def initialize_users_table() -> bool:
+    """Verify that the configured users table exists, creating it if missing."""
+    from scrava_core.auth.sqlserver import ensure_users_table
+    from scrava_core.config import load_config
+    from scrava_core.db.connections import ConnectionManager, load_connections
+
+    try:
+        app_config = load_config(app_root=APP_ROOT)
+        connections = load_connections(
+            config_path=app_config.runtime.config_path,
+            app_root=app_config.runtime.app_root,
+        )
+        manager = ConnectionManager(connections, app_config.runtime)
+        table_name = app_config.auth.users_table
+        print(f"[init] Verificando tabla de usuarios '{table_name}'...")
+        created = ensure_users_table(manager, app_config.auth)
+        if created:
+            print(f"[init] Tabla de usuarios '{table_name}' creada.")
+        else:
+            print(f"[init] Tabla de usuarios '{table_name}' verificada.")
+        return True
+    except Exception as exc:
+        print(f"[init] Advertencia: no se pudo verificar la tabla de usuarios: {exc}")
+        return False
+
+
 def initialize_app_components():
     """Run all startup initializers for the app."""
     initialize_required_directories()
+    initialize_users_table()
     initialize_scravalink_components()
 
 
@@ -152,9 +179,11 @@ def main() -> int:
     args = parser.parse_args()
 
     if not args.command:
+        initialize_users_table()
         return run_tui()
 
     if args.command == "monitor":
+        initialize_users_table()
         if getattr(args, "classic", False):
             from scrava_core.supervisor import process_monitor
 

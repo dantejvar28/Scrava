@@ -217,7 +217,7 @@ class AuthService:
 
         raise AuthError(
             f"Unknown role '{role}'. Configured roles: "
-            f"{', '.join(sorted(self._roles, key=self._roles.get, reverse=True))}"
+            f"{', '.join(sorted(self._roles, key=lambda name: self._roles[name], reverse=True))}"
         )
 
     def canonical_role(self, role: str | int) -> str:

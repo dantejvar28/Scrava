@@ -19,7 +19,7 @@ from scrava_core.auth.base import (
     hash_password,
     verify_password,
 )
-from scrava_core.auth.sqlserver import SqlServerAuthProvider
+from scrava_core.auth.sqlserver import SqlServerAuthProvider, ensure_users_table
 
 __all__ = [
     "MAX_PASSWORD_BYTES",
@@ -34,4 +34,5 @@ __all__ = [
     "hash_password",
     "verify_password",
     "SqlServerAuthProvider",
+    "ensure_users_table",
 ]
